@@ -9,6 +9,7 @@ import UIKit
 
 final class MainTabBarController: UITabBarController {
     private let dataProvider: MockDataProvider
+    private let modulesCoordinator = ModulesCoordinator()
 
     init(dataProvider: MockDataProvider) {
         self.dataProvider = dataProvider
@@ -22,17 +23,15 @@ final class MainTabBarController: UITabBarController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        modulesCoordinator.start()
+
         viewControllers = [
             makeNavigationController(
                 rootViewController: HomeViewController(dataProvider: dataProvider),
                 title: "Inicio",
                 imageName: ValereIcon.home
             ),
-            makeNavigationController(
-                rootViewController: ModulesViewController(modules: dataProvider.modules),
-                title: "Módulos",
-                imageName: ValereIcon.modules
-            ),
+            modulesCoordinator.navigationController ?? UINavigationController(),
             makeNavigationController(
                 rootViewController: AchievementsViewController(badges: dataProvider.badges),
                 title: "Logros",

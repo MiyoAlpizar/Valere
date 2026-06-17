@@ -75,8 +75,12 @@ final class SupabaseAPIClient: APIClientProtocol {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue(configuration.apiKey, forHTTPHeaderField: "apikey")
 
-        if endpoint.requiresAuth, let accessToken = tokenProvider.accessToken {
-            request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
+        if endpoint.requiresAuth {
+            if let accessToken = tokenProvider.accessToken {
+                request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
+            } else if configuration.apiKey.isJWT {
+                request.setValue("Bearer \(configuration.apiKey)", forHTTPHeaderField: "Authorization")
+            }
         }
 
         endpoint.headers.forEach { key, value in
@@ -89,6 +93,8 @@ final class SupabaseAPIClient: APIClientProtocol {
             }
         }
 
+        logRequestForDebug(request)
+
         return request
     }
 
@@ -99,7 +105,7 @@ final class SupabaseAPIClient: APIClientProtocol {
                 throw NetworkError.invalidResponse
             }
 
-            try validate(httpResponse)
+            try validate(httpResponse, data: data)
 
             return try mapEncryptionError {
                 try encryptionService.decrypt(data)
@@ -113,21 +119,30 @@ final class SupabaseAPIClient: APIClientProtocol {
         }
     }
 
-    private func validate(_ response: HTTPURLResponse) throws {
+    private func validate(_ response: HTTPURLResponse, data: Data) throws {
         switch response.statusCode {
         case 200...299:
             return
         case 401:
-            throw NetworkError.unauthorized
+            throw NetworkError.httpStatus(code: 401, message: responseMessage(from: data))
         case 403:
-            throw NetworkError.forbidden
+            throw NetworkError.httpStatus(code: 403, message: responseMessage(from: data))
         case 404:
             throw NetworkError.notFound
         case 500...599:
-            throw NetworkError.serverError
+            throw NetworkError.httpStatus(code: response.statusCode, message: responseMessage(from: data))
         default:
-            throw NetworkError.invalidResponse
+            throw NetworkError.httpStatus(code: response.statusCode, message: responseMessage(from: data))
         }
+    }
+
+    private func responseMessage(from data: Data) -> String {
+        guard let message = String(data: data, encoding: .utf8),
+              !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return "No response body."
+        }
+
+        return message
     }
 
     private func encode<Body: Encodable>(_ body: Body) throws -> Data {
@@ -171,6 +186,46 @@ final class SupabaseAPIClient: APIClientProtocol {
             throw NetworkError.custom(message: error.localizedDescription)
         }
     }
+
+    private func logRequestForDebug(_ request: URLRequest) {
+        #if DEBUG
+        let redactedHeaders = request.allHTTPHeaderFields?.reduce(into: [String: String]()) { result, header in
+            result[header.key] = header.key.isSensitiveHeaderName ? "**********" : header.value
+        } ?? [:]
+
+        let bodyDescription: String
+        if let body = request.httpBody, let bodyString = String(data: body, encoding: .utf8) {
+            bodyDescription = bodyString
+        } else {
+            bodyDescription = "nil"
+        }
+
+        print(
+            """
+            Supabase request:
+            method: \(request.httpMethod ?? "UNKNOWN")
+            url: \(request.url?.absoluteString ?? "nil")
+            headers: \(redactedHeaders)
+            body: \(bodyDescription)
+            """
+        )
+        #endif
+    }
 }
 
 struct EmptyResponse: Decodable {}
+
+private extension String {
+    var isJWT: Bool {
+        split(separator: ".").count == 3
+    }
+
+    var isSensitiveHeaderValue: Bool {
+        hasPrefix("Bearer ") || split(separator: ".").count == 3 || hasPrefix("sb_publishable_")
+    }
+
+    var isSensitiveHeaderName: Bool {
+        let normalizedName = lowercased()
+        return normalizedName == "apikey" || normalizedName == "authorization"
+    }
+}

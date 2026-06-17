@@ -8,5 +8,11 @@
 import Foundation
 
 protocol ModulesRepositoryProtocol {
-    func fetchModules() async throws -> [Module]
+    func fetchModules() async throws -> [ValereModule]
+    func fetchActiveModules() async throws -> [ValereModule]
+    func fetchModule(id: UUID) async throws -> ValereModule
+    func fetchLessons(moduleID: UUID) async throws -> [ModuleLesson]
+    func fetchTasks(moduleID: UUID) async throws -> [ModuleTask]
+    func fetchTask(id: UUID) async throws -> ModuleTask
+    func fetchReflectionQuestions(moduleID: UUID, day: Int) async throws -> [ReflectionQuestion]
 }

@@ -9,4 +9,6 @@ import Foundation
 
 protocol BadgesRepositoryProtocol {
     func fetchBadges() async throws -> [Badge]
+    func fetchUserBadges(userID: UUID) async throws -> [UserBadge]
+    func unlockBadge(userID: UUID, badgeID: UUID) async throws
 }

@@ -27,6 +27,8 @@
 		A2103F8B2FE20EE500FCE5B8 /* Valere.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Valere.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A2103FA12FE20EE700FCE5B8 /* ValereTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ValereTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A2103FAB2FE20EE700FCE5B8 /* ValereUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ValereUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A2103FC02FE20EE700FCE5B8 /* Valere.Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Valere.Debug.xcconfig; sourceTree = "<group>"; };
+		A2103FC12FE20EE700FCE5B8 /* Valere.Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Valere.Release.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -88,6 +90,7 @@
 		A2103F822FE20EE500FCE5B8 = {
 			isa = PBXGroup;
 			children = (
+				A2103FC22FE20EE700FCE5B8 /* Config */,
 				A2103F8D2FE20EE500FCE5B8 /* Valere */,
 				A2103FA42FE20EE700FCE5B8 /* ValereTests */,
 				A2103FAE2FE20EE700FCE5B8 /* ValereUITests */,
@@ -103,6 +106,15 @@
 				A2103FAB2FE20EE700FCE5B8 /* ValereUITests.xctest */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		A2103FC22FE20EE700FCE5B8 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				A2103FC02FE20EE700FCE5B8 /* Valere.Debug.xcconfig */,
+				A2103FC12FE20EE700FCE5B8 /* Valere.Release.xcconfig */,
+			);
+			path = Config;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -284,6 +296,7 @@
 /* Begin XCBuildConfiguration section */
 		A2103FB52FE20EE700FCE5B8 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = A2103FC02FE20EE700FCE5B8 /* Valere.Debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -314,6 +327,7 @@
 		};
 		A2103FB62FE20EE700FCE5B8 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = A2103FC12FE20EE700FCE5B8 /* Valere.Release.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -344,6 +358,7 @@
 		};
 		A2103FB72FE20EE700FCE5B8 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = A2103FC02FE20EE700FCE5B8 /* Valere.Debug.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
@@ -408,6 +423,7 @@
 		};
 		A2103FB82FE20EE700FCE5B8 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = A2103FC12FE20EE700FCE5B8 /* Valere.Release.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;

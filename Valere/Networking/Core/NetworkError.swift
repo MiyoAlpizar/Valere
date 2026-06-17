@@ -17,6 +17,7 @@ enum NetworkError: Error, Equatable {
     case notFound
     case serverError
     case noInternet
+    case httpStatus(code: Int, message: String)
     case unknown
     case custom(message: String)
 }

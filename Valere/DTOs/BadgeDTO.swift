@@ -7,20 +7,13 @@
 
 import Foundation
 
-struct BadgeDTO: Decodable, DTOMapper {
+struct BadgeDTO: Decodable {
     let id: UUID
     let title: String
     let description: String
-    let systemImageName: String
-    let isUnlocked: Bool?
-
-    func toDomain() throws -> Badge {
-        Badge(
-            id: id,
-            title: title,
-            description: description,
-            systemImageName: systemImageName,
-            isUnlocked: isUnlocked ?? false
-        )
-    }
+    let iconName: String
+    let unlockCondition: String
+    let xpReward: Int
+    let createdAt: Date
+    let updatedAt: Date
 }

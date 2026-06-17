@@ -11,33 +11,30 @@ import Testing
 
 struct ValereTests {
 
-    @Test func modulesRepositoryMapsDTOsWithoutNetwork() async throws {
+    @Test func modulesRepositoryMapsSchemaDTOsWithoutNetwork() async throws {
         let moduleID = UUID()
-        let missionID = UUID()
+        let now = Date()
         let apiClient = MockAPIClient(response: [
             ModuleDTO(
                 id: moduleID,
                 title: "Claridad",
                 subtitle: "Dirección y enfoque.",
-                progress: 0.5,
-                missions: [
-                    MissionDTO(
-                        id: missionID,
-                        title: "Intención diaria",
-                        description: "Define una acción concreta.",
-                        isCompleted: false,
-                        points: 20
-                    )
-                ]
+                description: "Define una accion concreta.",
+                orderIndex: 1,
+                isActive: true,
+                requiredLevel: 1,
+                createdAt: now,
+                updatedAt: now
             )
         ])
-        let repository = ModulesRepository(apiClient: apiClient)
+        let repository = SupabaseModulesRepository(apiClient: apiClient)
 
-        let modules = try await repository.fetchModules()
+        let modules = try await repository.fetchActiveModules()
 
         #expect(modules.count == 1)
         #expect(modules.first?.id == moduleID)
-        #expect(modules.first?.missions.first?.id == missionID)
+        #expect(modules.first?.title == "Claridad")
+        #expect(modules.first?.requiredLevel == 1)
     }
 }
 

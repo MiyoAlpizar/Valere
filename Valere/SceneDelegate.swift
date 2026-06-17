@@ -18,6 +18,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
         let window = UIWindow(windowScene: windowScene)
         window.overrideUserInterfaceStyle = .dark
+        window.backgroundColor = .systemBackground
         let appCoordinator = AppCoordinator(window: window)
         self.window = window
         self.appCoordinator = appCoordinator

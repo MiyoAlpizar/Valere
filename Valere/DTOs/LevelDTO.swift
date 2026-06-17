@@ -7,21 +7,12 @@
 
 import Foundation
 
-struct LevelDTO: Decodable, DTOMapper {
-    let value: String
-
-    func toDomain() throws -> Level {
-        switch value.lowercased() {
-        case "initiate", "iniciado":
-            return .initiate
-        case "disciplined", "disciplinado":
-            return .disciplined
-        case "resilient", "resiliente":
-            return .resilient
-        case "master", "maestro":
-            return .master
-        default:
-            throw NetworkError.custom(message: "Unknown level: \(value)")
-        }
-    }
+struct LevelDTO: Decodable {
+    let id: UUID
+    let levelNumber: Int
+    let title: String
+    let minXp: Int
+    let maxXp: Int?
+    let createdAt: Date
+    let updatedAt: Date
 }
