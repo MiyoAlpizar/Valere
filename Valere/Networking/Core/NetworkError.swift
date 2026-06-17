@@ -1,0 +1,22 @@
+//
+//  NetworkError.swift
+//  Valere
+//
+//  Created by Codex on 16/06/26.
+//
+
+import Foundation
+
+enum NetworkError: Error, Equatable {
+    case invalidURL
+    case invalidResponse
+    case decodingFailed
+    case encodingFailed
+    case unauthorized
+    case forbidden
+    case notFound
+    case serverError
+    case noInternet
+    case unknown
+    case custom(message: String)
+}
