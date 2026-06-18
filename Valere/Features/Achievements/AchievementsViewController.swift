@@ -2,7 +2,7 @@
 //  AchievementsViewController.swift
 //  Valere
 //
-//  Created by Codex on 16/06/26.
+//  Created by Miyo Alpízar on 16/06/26.
 //
 
 import UIKit
@@ -11,11 +11,6 @@ final class AchievementsViewController: BaseViewController {
     private let badges: [Badge]
     private let scrollView = UIScrollView()
     private let contentStack = UIStackView()
-    private let largeTitleLabel = ValereLargeTitleLabel(title: "Logros")
-    private lazy var inlineTitleCoordinator = ValereInlineTitleScrollCoordinator(
-        title: "Logros",
-        navigationItem: navigationItem
-    )
 
     init(badges: [Badge]) {
         self.badges = badges
@@ -30,7 +25,6 @@ final class AchievementsViewController: BaseViewController {
     override func setupHierarchy() {
         view.addSubview(scrollView)
         scrollView.addSubview(contentStack)
-        contentStack.addArrangedSubview(largeTitleLabel)
         badges.forEach { contentStack.addArrangedSubview(makeBadgeRow($0)) }
     }
 
@@ -39,7 +33,7 @@ final class AchievementsViewController: BaseViewController {
         contentStack.translatesAutoresizingMaskIntoConstraints = false
 
         NSLayoutConstraint.activate([
-            scrollView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            scrollView.topAnchor.constraint(equalTo: view.topAnchor),
             scrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             scrollView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
@@ -52,11 +46,21 @@ final class AchievementsViewController: BaseViewController {
     }
 
     override func setupStyle() {
-        navigationItem.largeTitleDisplayMode = .never
+        navigationItem.title = "Logros"
+        title = "Logros"
+        navigationItem.largeTitleDisplayMode = .automatic
         scrollView.contentInsetAdjustmentBehavior = .automatic
-        inlineTitleCoordinator.attach(to: scrollView)
         contentStack.axis = .vertical
         contentStack.spacing = Theme.Spacing.md
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        navigationItem.title = "Logros"
+        title = "Logros"
+        navigationItem.largeTitleDisplayMode = .automatic
+        ThemeApplier.applyNavigationBarStyle(to: navigationController?.navigationBar)
+        navigationController?.setNavigationBarHidden(false, animated: animated)
     }
 
     private func makeBadgeRow(_ badge: Badge) -> UIView {

@@ -2,7 +2,7 @@
 //  MainTabBarController.swift
 //  Valere
 //
-//  Created by Codex on 16/06/26.
+//  Created by Miyo Alpízar on 16/06/26.
 //
 
 import UIKit
@@ -64,8 +64,8 @@ final class MainTabBarController: UITabBarController {
         )
 
         let navigationController = UINavigationController(rootViewController: rootViewController)
-        navigationController.navigationBar.prefersLargeTitles = false
-        rootViewController.navigationItem.largeTitleDisplayMode = .never
+        navigationController.navigationBar.prefersLargeTitles = true
+        rootViewController.navigationItem.largeTitleDisplayMode = .automatic
         return navigationController
     }
 }

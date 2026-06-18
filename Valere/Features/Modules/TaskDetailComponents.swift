@@ -2,7 +2,7 @@
 //  TaskDetailComponents.swift
 //  Valere
 //
-//  Created by Codex on 17/06/26.
+//  Created by Miyo Alpízar on 17/06/26.
 //
 
 import UIKit
@@ -347,39 +347,52 @@ final class TaskFlowView: UIView {
         let stepView = TaskFlowStepView(step: step)
         stepView.translatesAutoresizingMaskIntoConstraints = false
 
-        let update = {
-            self.currentStepView?.removeFromSuperview()
-            self.contentContainer.addSubview(stepView)
-            NSLayoutConstraint.activate([
-                stepView.topAnchor.constraint(equalTo: self.contentContainer.topAnchor),
-                stepView.leadingAnchor.constraint(equalTo: self.contentContainer.leadingAnchor),
-                stepView.trailingAnchor.constraint(equalTo: self.contentContainer.trailingAnchor),
-                stepView.bottomAnchor.constraint(equalTo: self.contentContainer.bottomAnchor)
-            ])
-            self.currentStepView = stepView
-        }
-
-        guard animated, let currentStepView else {
-            update()
+        guard animated, let previousStepView = currentStepView else {
+            currentStepView?.removeFromSuperview()
+            addStepView(stepView)
+            currentStepView = stepView
             return
         }
 
-        UIView.transition(
-            from: currentStepView,
-            to: stepView,
-            duration: Theme.Animation.medium,
-            options: [.transitionCrossDissolve, .showHideTransitionViews, .allowUserInteraction]
-        ) { _ in
-            currentStepView.removeFromSuperview()
-            self.contentContainer.addSubview(stepView)
-            NSLayoutConstraint.activate([
-                stepView.topAnchor.constraint(equalTo: self.contentContainer.topAnchor),
-                stepView.leadingAnchor.constraint(equalTo: self.contentContainer.leadingAnchor),
-                stepView.trailingAnchor.constraint(equalTo: self.contentContainer.trailingAnchor),
-                stepView.bottomAnchor.constraint(equalTo: self.contentContainer.bottomAnchor)
-            ])
-            self.currentStepView = stepView
+        // Snapshot + remove the outgoing view immediately so it never coexists with the
+        // incoming view under the same required top/bottom constraints on contentContainer
+        // (two views both pinned exactly to the container's edges with different natural
+        // heights over-constrains the layout and corrupts the whole screen).
+        let previousFrame = previousStepView.frame
+        let snapshot = previousStepView.snapshotView(afterScreenUpdates: false)
+        previousStepView.removeFromSuperview()
+
+        addStepView(stepView)
+        currentStepView = stepView
+        stepView.alpha = 0
+
+        if let snapshot {
+            snapshot.frame = previousFrame
+            contentContainer.addSubview(snapshot)
         }
+
+        UIView.animate(
+            withDuration: Theme.Animation.medium,
+            delay: 0,
+            options: [.allowUserInteraction],
+            animations: {
+                snapshot?.alpha = 0
+                stepView.alpha = 1
+            },
+            completion: { _ in
+                snapshot?.removeFromSuperview()
+            }
+        )
+    }
+
+    private func addStepView(_ stepView: UIView) {
+        contentContainer.addSubview(stepView)
+        NSLayoutConstraint.activate([
+            stepView.topAnchor.constraint(equalTo: contentContainer.topAnchor),
+            stepView.leadingAnchor.constraint(equalTo: contentContainer.leadingAnchor),
+            stepView.trailingAnchor.constraint(equalTo: contentContainer.trailingAnchor),
+            stepView.bottomAnchor.constraint(equalTo: contentContainer.bottomAnchor)
+        ])
     }
 
     private func configure() {
@@ -484,15 +497,51 @@ final class TaskFlowStepView: UIView {
     }
 
     private func makeXPBadge(_ xpReward: Int) -> UIView {
-        let label = GradientBadge(
-            text: "+\(xpReward) XP",
-            gradient: AppGradientPalette.randomGradient(seed: "xp-\(xpReward)")
-        )
+        let container = UIView()
+        let pill = UIView()
+        let iconView = UIImageView(image: UIImage(systemName: "sparkles"))
+        let valueLabel = ValereCaptionLabel()
+        let gradient = AppGradientPalette.randomGradient(seed: "xp-\(xpReward)")
+
+        pill.backgroundColor = gradient.colors.first?.withAlphaComponent(0.12)
+        pill.layer.cornerRadius = 18
+        pill.layer.cornerCurve = .continuous
+        pill.layer.borderWidth = 1
+        pill.layer.borderColor = gradient.colors.first?.withAlphaComponent(0.35).cgColor
+
+        iconView.tintColor = gradient.colors.first
+        iconView.contentMode = .scaleAspectFit
+
+        valueLabel.text = "+\(xpReward) XP"
+        valueLabel.textColor = gradient.colors.first
+        valueLabel.font = AppTypography.captionSemibold
+
+        pill.addSubview(iconView)
+        pill.addSubview(valueLabel)
+        container.addSubview(pill)
+
+        pill.translatesAutoresizingMaskIntoConstraints = false
+        iconView.translatesAutoresizingMaskIntoConstraints = false
+        valueLabel.translatesAutoresizingMaskIntoConstraints = false
+
         NSLayoutConstraint.activate([
-            label.heightAnchor.constraint(equalToConstant: 34),
-            label.widthAnchor.constraint(greaterThanOrEqualToConstant: 88)
+            pill.topAnchor.constraint(equalTo: container.topAnchor),
+            pill.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            pill.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+
+            iconView.leadingAnchor.constraint(equalTo: pill.leadingAnchor, constant: Theme.Spacing.sm),
+            iconView.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
+            iconView.widthAnchor.constraint(equalToConstant: 20),
+            iconView.heightAnchor.constraint(equalToConstant: 20),
+
+            valueLabel.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: Theme.Spacing.xs),
+            valueLabel.trailingAnchor.constraint(equalTo: pill.trailingAnchor, constant: -Theme.Spacing.sm),
+            valueLabel.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
+
+            pill.heightAnchor.constraint(equalToConstant: 36)
         ])
-        return label
+
+        return container
     }
 
     private func makeExamplesWrap(_ examples: [String]) -> UIView {

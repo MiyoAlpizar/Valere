@@ -2,7 +2,7 @@
 //  ProfileViewController.swift
 //  Valere
 //
-//  Created by Codex on 16/06/26.
+//  Created by Miyo Alpízar on 16/06/26.
 //
 
 import UIKit
@@ -11,11 +11,6 @@ final class ProfileViewController: BaseViewController {
     private let user: User
     private let scrollView = UIScrollView()
     private let contentStack = UIStackView()
-    private let largeTitleLabel = ValereLargeTitleLabel(title: "Perfil")
-    private lazy var inlineTitleCoordinator = ValereInlineTitleScrollCoordinator(
-        title: "Perfil",
-        navigationItem: navigationItem
-    )
 
     init(user: User) {
         self.user = user
@@ -30,7 +25,6 @@ final class ProfileViewController: BaseViewController {
     override func setupHierarchy() {
         view.addSubview(scrollView)
         scrollView.addSubview(contentStack)
-        contentStack.addArrangedSubview(largeTitleLabel)
         contentStack.addArrangedSubview(makeProfileHeader())
         contentStack.addArrangedSubview(makeStatsCard())
     }
@@ -40,7 +34,7 @@ final class ProfileViewController: BaseViewController {
         contentStack.translatesAutoresizingMaskIntoConstraints = false
 
         NSLayoutConstraint.activate([
-            scrollView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            scrollView.topAnchor.constraint(equalTo: view.topAnchor),
             scrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             scrollView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
@@ -53,11 +47,21 @@ final class ProfileViewController: BaseViewController {
     }
 
     override func setupStyle() {
-        navigationItem.largeTitleDisplayMode = .never
+        navigationItem.title = "Perfil"
+        title = "Perfil"
+        navigationItem.largeTitleDisplayMode = .automatic
         scrollView.contentInsetAdjustmentBehavior = .automatic
-        inlineTitleCoordinator.attach(to: scrollView)
         contentStack.axis = .vertical
         contentStack.spacing = Theme.Spacing.md
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        navigationItem.title = "Perfil"
+        title = "Perfil"
+        navigationItem.largeTitleDisplayMode = .automatic
+        ThemeApplier.applyNavigationBarStyle(to: navigationController?.navigationBar)
+        navigationController?.setNavigationBarHidden(false, animated: animated)
     }
 
     private func makeProfileHeader() -> UIView {

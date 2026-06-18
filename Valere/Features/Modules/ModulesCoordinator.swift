@@ -2,7 +2,7 @@
 //  ModulesCoordinator.swift
 //  Valere
 //
-//  Created by Codex on 16/06/26.
+//  Created by Miyo Alpízar on 16/06/26.
 //
 
 import UIKit
@@ -17,7 +17,7 @@ final class ModulesCoordinator: Coordinator {
     }
 
     func start() {
-        navigationController?.navigationBar.prefersLargeTitles = false
+        navigationController?.navigationBar.prefersLargeTitles = true
 
         let repository = SupabaseModulesRepository()
         let useCase = FetchModulesUseCase(repository: repository)
@@ -29,7 +29,7 @@ final class ModulesCoordinator: Coordinator {
         }
 
         viewController.title = "Módulos"
-        viewController.navigationItem.largeTitleDisplayMode = .never
+        viewController.navigationItem.largeTitleDisplayMode = .automatic
         let tabBarItem = UITabBarItem(
             title: "Módulos",
             image: UIImage(systemName: ValereIcon.modules),

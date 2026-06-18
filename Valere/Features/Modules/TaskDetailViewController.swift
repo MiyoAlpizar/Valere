@@ -2,7 +2,7 @@
 //  TaskDetailViewController.swift
 //  Valere
 //
-//  Created by Codex on 16/06/26.
+//  Created by Miyo Alpízar on 16/06/26.
 //
 
 import UIKit
@@ -104,7 +104,7 @@ final class TaskDetailViewController: BaseViewController {
         ctaStack.translatesAutoresizingMaskIntoConstraints = false
 
         NSLayoutConstraint.activate([
-            scrollView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            scrollView.topAnchor.constraint(equalTo: view.topAnchor),
             scrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             scrollView.bottomAnchor.constraint(equalTo: ctaContainer.topAnchor),
@@ -175,6 +175,11 @@ final class TaskDetailViewController: BaseViewController {
         renderCurrentStep(animated: false)
     }
 
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        ThemeApplier.applyNavigationBarStyle(to: navigationController?.navigationBar)
+    }
+
     override func bindViewModel() {
         primaryButton.addTarget(self, action: #selector(didTapPrimaryButton), for: .touchUpInside)
         secondaryButton.addTarget(self, action: #selector(didTapSecondaryButton), for: .touchUpInside)
@@ -186,7 +191,14 @@ final class TaskDetailViewController: BaseViewController {
         secondaryButton.isHidden = currentStepIndex == 0
         primaryButton.isEnabled = true
         primaryButton.setTitle(currentStepIndex == steps.count - 1 ? "Marcar como completada" : "Continuar", for: .normal)
-        scrollView.setContentOffset(.zero, animated: animated)
+        // The scrolled-to-top resting position is y = -adjustedContentInset.top (which
+        // accounts for the nav bar + safe area), not y = 0. Using .zero scrolls past that
+        // inset, hiding exactly the inset's worth of content (the progress bar row) above
+        // the viewport. This only shows up after the screen has appeared once, since the
+        // inset isn't established yet during the very first render from viewDidLoad.
+        view.layoutIfNeeded()
+        let topInset = -scrollView.adjustedContentInset.top
+        scrollView.setContentOffset(CGPoint(x: 0, y: topInset), animated: animated)
     }
 
     private func transitionContent(to nextView: UIView) {

@@ -2,7 +2,7 @@
 //  ModuleTasksViewController.swift
 //  Valere
 //
-//  Created by Codex on 16/06/26.
+//  Created by Miyo Alpízar on 16/06/26.
 //
 
 import UIKit
@@ -53,7 +53,7 @@ final class ModuleTasksViewController: BaseViewController {
         messageLabel.translatesAutoresizingMaskIntoConstraints = false
 
         NSLayoutConstraint.activate([
-            scrollView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            scrollView.topAnchor.constraint(equalTo: view.topAnchor),
             scrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             scrollView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
@@ -100,6 +100,11 @@ final class ModuleTasksViewController: BaseViewController {
         messageLabel.textAlignment = .center
         messageLabel.numberOfLines = 0
         retryButton.isHidden = true
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        ThemeApplier.applyNavigationBarStyle(to: navigationController?.navigationBar)
     }
 
     override func bindViewModel() {

@@ -2,7 +2,7 @@
 //  HomeViewController.swift
 //  Valere
 //
-//  Created by Codex on 16/06/26.
+//  Created by Miyo Alpízar on 16/06/26.
 //
 
 import UIKit
@@ -12,11 +12,6 @@ final class HomeViewController: BaseViewController {
 
     private let scrollView = UIScrollView()
     private let contentStack = UIStackView()
-    private let largeTitleLabel = ValereLargeTitleLabel(title: "Inicio")
-    private lazy var inlineTitleCoordinator = ValereInlineTitleScrollCoordinator(
-        title: "Inicio",
-        navigationItem: navigationItem
-    )
 
     init(dataProvider: MockDataProvider) {
         self.dataProvider = dataProvider
@@ -32,7 +27,6 @@ final class HomeViewController: BaseViewController {
         view.addSubview(scrollView)
         scrollView.addSubview(contentStack)
 
-        contentStack.addArrangedSubview(largeTitleLabel)
         contentStack.addArrangedSubview(makeBrandHeader())
         contentStack.addArrangedSubview(makeHeroView())
         contentStack.addArrangedSubview(makeSectionTitle("Misión sugerida"))
@@ -52,7 +46,7 @@ final class HomeViewController: BaseViewController {
         contentStack.translatesAutoresizingMaskIntoConstraints = false
 
         NSLayoutConstraint.activate([
-            scrollView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            scrollView.topAnchor.constraint(equalTo: view.topAnchor),
             scrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             scrollView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
@@ -65,11 +59,17 @@ final class HomeViewController: BaseViewController {
     }
 
     override func setupStyle() {
-        navigationItem.largeTitleDisplayMode = .never
         scrollView.contentInsetAdjustmentBehavior = .automatic
-        inlineTitleCoordinator.attach(to: scrollView)
         contentStack.axis = .vertical
         contentStack.spacing = Theme.Spacing.md
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        navigationItem.title = "Inicio"
+        title = "Inicio"
+        navigationItem.largeTitleDisplayMode = .automatic
+        ThemeApplier.applyNavigationBarStyle(to: navigationController?.navigationBar)
     }
 
     private func makeBrandHeader() -> UIView {

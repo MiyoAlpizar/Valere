@@ -2,7 +2,7 @@
 //  ModuleDetailViewController.swift
 //  Valere
 //
-//  Created by Codex on 16/06/26.
+//  Created by Miyo Alpízar on 16/06/26.
 //
 
 import UIKit
@@ -45,7 +45,7 @@ final class ModuleDetailViewController: BaseViewController {
         contentStack.translatesAutoresizingMaskIntoConstraints = false
 
         NSLayoutConstraint.activate([
-            scrollView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            scrollView.topAnchor.constraint(equalTo: view.topAnchor),
             scrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             scrollView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
@@ -72,6 +72,11 @@ final class ModuleDetailViewController: BaseViewController {
         descriptionLabel.text = module.description ?? module.subtitle ?? ""
         descriptionLabel.textColor = AppColors.secondaryText
         descriptionLabel.numberOfLines = 0
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        ThemeApplier.applyNavigationBarStyle(to: navigationController?.navigationBar)
     }
 
     override func bindViewModel() {

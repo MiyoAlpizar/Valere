@@ -2,7 +2,7 @@
 //  ModulesViewController.swift
 //  Valere
 //
-//  Created by Codex on 16/06/26.
+//  Created by Miyo Alpízar on 16/06/26.
 //
 
 import UIKit
@@ -18,11 +18,6 @@ final class ModulesViewController: BaseViewController {
     private let loadingView = ValereLoadingView()
     private let messageLabel = ValereBodyLabel()
     private let retryButton = ValereSecondaryButton(title: "Reintentar")
-    private let largeTitleLabel = ValereLargeTitleLabel(title: "Módulos")
-    private lazy var inlineTitleCoordinator = ValereInlineTitleScrollCoordinator(
-        title: "Módulos",
-        navigationItem: navigationItem
-    )
 
     init(viewModel: ModulesViewModel) {
         self.viewModel = viewModel
@@ -37,7 +32,6 @@ final class ModulesViewController: BaseViewController {
     override func setupHierarchy() {
         view.addSubview(scrollView)
         scrollView.addSubview(contentStack)
-        contentStack.addArrangedSubview(largeTitleLabel)
         view.addSubview(loadingView)
         view.addSubview(messageLabel)
         view.addSubview(retryButton)
@@ -49,7 +43,7 @@ final class ModulesViewController: BaseViewController {
         messageLabel.translatesAutoresizingMaskIntoConstraints = false
 
         NSLayoutConstraint.activate([
-            scrollView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            scrollView.topAnchor.constraint(equalTo: view.topAnchor),
             scrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             scrollView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
@@ -72,9 +66,10 @@ final class ModulesViewController: BaseViewController {
     }
 
     override func setupStyle() {
-        navigationItem.largeTitleDisplayMode = .never
+        navigationItem.title = "Módulos"
+        title = "Módulos"
+        navigationItem.largeTitleDisplayMode = .automatic
         scrollView.contentInsetAdjustmentBehavior = .automatic
-        inlineTitleCoordinator.attach(to: scrollView)
 
         contentStack.axis = .vertical
         contentStack.spacing = Theme.Spacing.md
@@ -82,6 +77,15 @@ final class ModulesViewController: BaseViewController {
         messageLabel.textAlignment = .center
         messageLabel.numberOfLines = 0
         retryButton.isHidden = true
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        navigationItem.title = "Módulos"
+        title = "Módulos"
+        navigationItem.largeTitleDisplayMode = .automatic
+        ThemeApplier.applyNavigationBarStyle(to: navigationController?.navigationBar)
+        navigationController?.setNavigationBarHidden(false, animated: animated)
     }
 
     override func bindViewModel() {
@@ -196,7 +200,6 @@ final class ModulesViewController: BaseViewController {
 
     private func clearModuleCards() {
         contentStack.arrangedSubviews
-            .filter { $0 !== largeTitleLabel }
             .forEach { view in
                 contentStack.removeArrangedSubview(view)
                 view.removeFromSuperview()
@@ -215,11 +218,11 @@ final class ModulesViewController: BaseViewController {
 
     @objc private func didTapModuleCard(_ gesture: UITapGestureRecognizer) {
         guard let selectedIndex = contentStack.arrangedSubviews.firstIndex(where: { $0 === gesture.view }),
-              modules.indices.contains(selectedIndex - 1) else {
+              modules.indices.contains(selectedIndex) else {
             return
         }
 
-        let module = modules[selectedIndex - 1]
+        let module = modules[selectedIndex]
         guard module.title == "Rompiendo la Barrera Social" else {
             return
         }

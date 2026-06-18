@@ -2,7 +2,7 @@
 //  AppVisualSystem.swift
 //  Valere
 //
-//  Created by Codex on 18/06/26.
+//  Created by Miyo Alpízar on 18/06/26.
 //
 
 import UIKit
@@ -28,7 +28,7 @@ enum AppColors {
 }
 
 enum AppTypography {
-    static let largeTitle = UIFont.systemFont(ofSize: 36, weight: .bold)
+    static let largeTitle = UIFont.systemFont(ofSize: 34, weight: .bold)
     static let title1 = UIFont.systemFont(ofSize: 30, weight: .bold)
     static let title2 = UIFont.systemFont(ofSize: 24, weight: .bold)
     static let title3 = UIFont.systemFont(ofSize: 20, weight: .semibold)
