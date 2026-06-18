@@ -9,10 +9,11 @@ import UIKit
 
 final class MainTabBarController: UITabBarController {
     private let dataProvider: MockDataProvider
-    private let modulesCoordinator = ModulesCoordinator()
+    private let modulesCoordinator: ModulesCoordinator
 
     init(dataProvider: MockDataProvider) {
         self.dataProvider = dataProvider
+        self.modulesCoordinator = ModulesCoordinator(userID: dataProvider.currentUser.id)
         super.init(nibName: nil, bundle: nil)
     }
 

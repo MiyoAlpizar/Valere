@@ -133,7 +133,11 @@ struct CompleteTaskUseCase {
         ).day.map { $0 + 1 } ?? 1
         let hasMinimumDays = daysSinceStarted >= module.minimumDays
         let hasCompletedRequiredTasks = requiredTaskIDs.isSubset(of: completedTaskIDs)
-        let hasRequiredReflections = try await hasSavedRequiredReflections(userID: userID, moduleID: module.id)
+        let hasRequiredReflections = try await hasSavedRequiredReflections(
+            userID: userID,
+            moduleID: module.id,
+            tasks: tasks
+        )
         let isCompleted = hasCompletedRequiredTasks && hasMinimumDays && hasRequiredReflections
         let status: UserProgressStatus = isCompleted ? .completed : .inProgress
 
@@ -150,13 +154,24 @@ struct CompleteTaskUseCase {
         }
     }
 
-    private func hasSavedRequiredReflections(userID: UUID, moduleID: UUID) async throws -> Bool {
-        let requiredQuestionIDs = Set(
-            try await modulesRepository
-                .fetchReflectionQuestions(moduleID: moduleID)
-                .filter(\.isRequired)
-                .map(\.id)
-        )
+    private func hasSavedRequiredReflections(
+        userID: UUID,
+        moduleID: UUID,
+        tasks: [ModuleTask]
+    ) async throws -> Bool {
+        var requiredQuestionIDs = Set<UUID>()
+
+        for task in tasks where task.isRequired {
+            let questions: [TaskReflectionQuestion]
+
+            do {
+                questions = try await progressRepository.fetchTaskReflectionQuestions(taskID: task.id)
+            } catch {
+                questions = try await progressRepository.fetchTaskReflectionQuestions(moduleID: moduleID, day: task.day)
+            }
+
+            requiredQuestionIDs.formUnion(questions.filter(\.isRequired).map(\.id))
+        }
 
         guard !requiredQuestionIDs.isEmpty else {
             return true
@@ -164,8 +179,8 @@ struct CompleteTaskUseCase {
 
         let savedQuestionIDs = Set(
             try await progressRepository
-                .fetchReflections(userID: userID, moduleID: moduleID)
-                .map(\.questionID)
+                .fetchTaskReflectionAnswers(userID: userID, moduleID: moduleID)
+                .map(\.questionId)
         )
 
         return requiredQuestionIDs.isSubset(of: savedQuestionIDs)

@@ -9,8 +9,10 @@ import UIKit
 
 final class ModulesCoordinator: Coordinator {
     var navigationController: UINavigationController?
+    private let userID: UUID
 
-    init(navigationController: UINavigationController = UINavigationController()) {
+    init(userID: UUID, navigationController: UINavigationController = UINavigationController()) {
+        self.userID = userID
         self.navigationController = navigationController
     }
 
@@ -74,8 +76,29 @@ final class ModulesCoordinator: Coordinator {
     }
 
     private func showDailyReflection(_ task: ModuleTask) {
-        let viewController = DailyReflectionViewController(task: task)
+        let modulesRepository = SupabaseModulesRepository()
+        let progressRepository = SupabaseUserProgressRepository()
+        let badgesRepository = BadgesRepository()
+        let levelsRepository = SupabaseLevelsRepository()
+        let fetchQuestionsUseCase = FetchTaskReflectionQuestionsUseCase(repository: progressRepository)
+        let saveAnswersUseCase = SaveTaskReflectionAnswersUseCase(repository: progressRepository)
+        let completeTaskUseCase = CompleteTaskUseCase(
+            modulesRepository: modulesRepository,
+            progressRepository: progressRepository,
+            badgesRepository: badgesRepository,
+            levelsRepository: levelsRepository
+        )
+        let viewController = DailyReflectionViewController(
+            task: task,
+            userID: userID,
+            fetchQuestionsUseCase: fetchQuestionsUseCase,
+            saveAnswersUseCase: saveAnswersUseCase,
+            completeTaskUseCase: completeTaskUseCase
+        )
         viewController.navigationItem.largeTitleDisplayMode = .never
+        viewController.onCompleted = { [weak self] in
+            self?.navigationController?.popToRootViewController(animated: true)
+        }
         navigationController?.pushViewController(viewController, animated: true)
     }
 }

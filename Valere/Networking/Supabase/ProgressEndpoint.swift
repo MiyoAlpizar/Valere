@@ -130,4 +130,54 @@ enum ProgressEndpoint {
             ]
         )
     }
+
+    static func taskReflectionQuestions(taskID: UUID) -> Endpoint {
+        Endpoint(
+            path: "rest/v1/task_reflection_questions",
+            method: .get,
+            queryItems: [
+                URLQueryItem(name: "select", value: "*"),
+                URLQueryItem(name: "task_id", value: "eq.\(taskID.uuidString)"),
+                URLQueryItem(name: "order", value: "order_index.asc")
+            ]
+        )
+    }
+
+    static func taskReflectionQuestions(moduleID: UUID, day: Int) -> Endpoint {
+        Endpoint(
+            path: "rest/v1/task_reflection_questions",
+            method: .get,
+            queryItems: [
+                URLQueryItem(name: "select", value: "*"),
+                URLQueryItem(name: "module_id", value: "eq.\(moduleID.uuidString)"),
+                URLQueryItem(name: "day", value: "eq.\(day)"),
+                URLQueryItem(name: "order", value: "order_index.asc")
+            ]
+        )
+    }
+
+    static func upsertTaskReflectionAnswers() -> Endpoint {
+        Endpoint(
+            path: "rest/v1/user_task_reflection_answers",
+            method: .post,
+            queryItems: [
+                URLQueryItem(name: "on_conflict", value: "user_id,question_id")
+            ],
+            headers: [
+                "Prefer": "resolution=merge-duplicates,return=minimal"
+            ]
+        )
+    }
+
+    static func userTaskReflectionAnswers(userID: UUID, moduleID: UUID) -> Endpoint {
+        Endpoint(
+            path: "rest/v1/user_task_reflection_answers",
+            method: .get,
+            queryItems: [
+                URLQueryItem(name: "select", value: "*"),
+                URLQueryItem(name: "user_id", value: "eq.\(userID.uuidString)"),
+                URLQueryItem(name: "module_id", value: "eq.\(moduleID.uuidString)")
+            ]
+        )
+    }
 }

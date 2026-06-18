@@ -10,11 +10,6 @@ import UIKit
 final class TaskDetailViewController: BaseViewController {
     var onCompleteTapped: ((ModuleTask) -> Void)?
 
-    private enum Mode {
-        case flow
-        case feedback
-    }
-
     private let task: ModuleTask
     private let scrollView = UIScrollView()
     private let contentStack = UIStackView()
@@ -25,9 +20,7 @@ final class TaskDetailViewController: BaseViewController {
     private let secondaryButton = UIButton(type: .system)
 
     private lazy var flowView = TaskFlowView(totalSteps: steps.count)
-    private var feedbackView: TaskCompletionFeedbackView?
     private var currentStepIndex = 0
-    private var mode: Mode = .flow
 
     private lazy var steps: [TaskFlowStep] = [
         TaskFlowStep(
@@ -188,30 +181,12 @@ final class TaskDetailViewController: BaseViewController {
     }
 
     private func renderCurrentStep(animated: Bool) {
-        mode = .flow
         flowView.show(step: steps[currentStepIndex], index: currentStepIndex, animated: animated)
         navigationItem.rightBarButtonItem?.isHidden = currentStepIndex != 0
         secondaryButton.isHidden = currentStepIndex == 0
         primaryButton.isEnabled = true
         primaryButton.setTitle(currentStepIndex == steps.count - 1 ? "Marcar como completada" : "Continuar", for: .normal)
         scrollView.setContentOffset(.zero, animated: animated)
-    }
-
-    private func showFeedback() {
-        mode = .feedback
-        navigationItem.rightBarButtonItem?.isHidden = true
-        primaryButton.setTitle("Completar misión", for: .normal)
-        primaryButton.isEnabled = false
-        secondaryButton.isHidden = false
-
-        let feedbackView = TaskCompletionFeedbackView(minimumCharacters: task.minimumFeedbackCharacters)
-        feedbackView.onValidationChange = { [weak self] isValid in
-            self?.primaryButton.isEnabled = isValid
-        }
-
-        transitionContent(to: feedbackView)
-        self.feedbackView = feedbackView
-        scrollView.setContentOffset(.zero, animated: true)
     }
 
     private func transitionContent(to nextView: UIView) {
@@ -237,19 +212,6 @@ final class TaskDetailViewController: BaseViewController {
         onCompleteTapped?(task)
     }
 
-    private func requestFeedbackOrComplete() {
-        guard task.minimumFeedbackCharacters > 0 else {
-            completeTask()
-            return
-        }
-
-        if let feedbackView, feedbackView.isValid {
-            completeTask()
-        } else {
-            showFeedback()
-        }
-    }
-
     private func normalizedText(_ text: String?) -> String? {
         let normalized = text?
             .replacingOccurrences(of: "\\r\\n", with: "\n")
@@ -261,31 +223,18 @@ final class TaskDetailViewController: BaseViewController {
     }
 
     @objc private func didTapPrimaryButton() {
-        switch mode {
-        case .flow:
-            guard currentStepIndex == steps.count - 1 else {
-                currentStepIndex += 1
-                renderCurrentStep(animated: true)
-                return
-            }
-            requestFeedbackOrComplete()
-        case .feedback:
-            guard feedbackView?.isValid == true else { return }
-            completeTask()
+        guard currentStepIndex == steps.count - 1 else {
+            currentStepIndex += 1
+            renderCurrentStep(animated: true)
+            return
         }
+        completeTask()
     }
 
     @objc private func didTapSecondaryButton() {
-        switch mode {
-        case .flow:
-            guard currentStepIndex > 0 else { return }
-            currentStepIndex -= 1
-            renderCurrentStep(animated: true)
-        case .feedback:
-            feedbackView = nil
-            transitionContent(to: flowView)
-            renderCurrentStep(animated: false)
-        }
+        guard currentStepIndex > 0 else { return }
+        currentStepIndex -= 1
+        renderCurrentStep(animated: true)
     }
 
     @objc private func didTapQuickComplete() {
@@ -299,7 +248,7 @@ final class TaskDetailViewController: BaseViewController {
         )
         alertController.addAction(
             UIAlertAction(title: "Sí, completar", style: .default) { [weak self] _ in
-                self?.requestFeedbackOrComplete()
+                self?.completeTask()
             }
         )
         present(alertController, animated: true)

@@ -10,6 +10,14 @@ import Foundation
 final class SupabaseBadgesRepository: BadgesRepositoryProtocol {
     private let apiClient: APIClientProtocol
 
+    convenience init(provider: SupabaseClientProvider = .shared) {
+        do {
+            self.init(apiClient: try provider.client())
+        } catch {
+            self.init(apiClient: FailingBadgesAPIClient(error: error))
+        }
+    }
+
     init(apiClient: APIClientProtocol) {
         self.apiClient = apiClient
     }
@@ -44,3 +52,23 @@ final class SupabaseBadgesRepository: BadgesRepositoryProtocol {
 }
 
 typealias BadgesRepository = SupabaseBadgesRepository
+
+private final class FailingBadgesAPIClient: APIClientProtocol {
+    private let error: Error
+
+    init(error: Error) {
+        self.error = error
+    }
+
+    func request<T: Decodable>(_ endpoint: Endpoint) async throws -> T {
+        throw error
+    }
+
+    func request<T: Decodable, Body: Encodable>(_ endpoint: Endpoint, body: Body) async throws -> T {
+        throw error
+    }
+
+    func requestNoResponse<Body: Encodable>(_ endpoint: Endpoint, body: Body) async throws {
+        throw error
+    }
+}

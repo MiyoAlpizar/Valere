@@ -10,6 +10,14 @@ import Foundation
 final class SupabaseUserProgressRepository: UserProgressRepositoryProtocol {
     private let apiClient: APIClientProtocol
 
+    convenience init(provider: SupabaseClientProvider = .shared) {
+        do {
+            self.init(apiClient: try provider.client())
+        } catch {
+            self.init(apiClient: FailingUserProgressAPIClient(error: error))
+        }
+    }
+
     init(apiClient: APIClientProtocol) {
         self.apiClient = apiClient
     }
@@ -154,5 +162,80 @@ final class SupabaseUserProgressRepository: UserProgressRepositoryProtocol {
         } catch {
             throw RepositoryError.map(error)
         }
+    }
+
+    func fetchTaskReflectionQuestions(taskID: UUID) async throws -> [TaskReflectionQuestion] {
+        do {
+            let dtos: [TaskReflectionQuestionDTO] = try await apiClient.request(
+                ProgressEndpoint.taskReflectionQuestions(taskID: taskID)
+            )
+            return mapTaskReflectionQuestions(dtos)
+        } catch {
+            throw RepositoryError.map(error)
+        }
+    }
+
+    func fetchTaskReflectionQuestions(moduleID: UUID, day: Int) async throws -> [TaskReflectionQuestion] {
+        do {
+            let dtos: [TaskReflectionQuestionDTO] = try await apiClient.request(
+                ProgressEndpoint.taskReflectionQuestions(moduleID: moduleID, day: day)
+            )
+            return mapTaskReflectionQuestions(dtos)
+        } catch {
+            throw RepositoryError.map(error)
+        }
+    }
+
+    func fetchTaskReflectionAnswers(userID: UUID, moduleID: UUID) async throws -> [UserTaskReflectionAnswerDTO] {
+        do {
+            let dtos: [UserTaskReflectionAnswerDTO] = try await apiClient.request(
+                ProgressEndpoint.userTaskReflectionAnswers(userID: userID, moduleID: moduleID)
+            )
+            return dtos
+        } catch {
+            throw RepositoryError.map(error)
+        }
+    }
+
+    func upsertTaskReflectionAnswers(_ answers: [UserTaskReflectionAnswerUpsertDTO]) async throws {
+        guard !answers.isEmpty else { return }
+
+        do {
+            try await apiClient.requestNoResponse(ProgressEndpoint.upsertTaskReflectionAnswers(), body: answers)
+        } catch {
+            throw RepositoryError.map(error)
+        }
+    }
+
+    private func mapTaskReflectionQuestions(_ dtos: [TaskReflectionQuestionDTO]) -> [TaskReflectionQuestion] {
+        dtos
+            .map(TaskReflectionQuestionMapper.map)
+            .filter(\.isActive)
+            .sorted {
+                if $0.isGlobal != $1.isGlobal {
+                    return !$0.isGlobal && $1.isGlobal
+                }
+                return $0.orderIndex < $1.orderIndex
+            }
+    }
+}
+
+private final class FailingUserProgressAPIClient: APIClientProtocol {
+    private let error: Error
+
+    init(error: Error) {
+        self.error = error
+    }
+
+    func request<T: Decodable>(_ endpoint: Endpoint) async throws -> T {
+        throw error
+    }
+
+    func request<T: Decodable, Body: Encodable>(_ endpoint: Endpoint, body: Body) async throws -> T {
+        throw error
+    }
+
+    func requestNoResponse<Body: Encodable>(_ endpoint: Endpoint, body: Body) async throws {
+        throw error
     }
 }

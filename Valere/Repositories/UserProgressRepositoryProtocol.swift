@@ -31,4 +31,8 @@ protocol UserProgressRepositoryProtocol {
     ) async throws
     func fetchReflections(userID: UUID, moduleID: UUID) async throws -> [UserReflection]
     func saveReflection(userID: UUID, moduleID: UUID, taskDay: Int, questionID: UUID, answer: String) async throws
+    func fetchTaskReflectionQuestions(taskID: UUID) async throws -> [TaskReflectionQuestion]
+    func fetchTaskReflectionQuestions(moduleID: UUID, day: Int) async throws -> [TaskReflectionQuestion]
+    func fetchTaskReflectionAnswers(userID: UUID, moduleID: UUID) async throws -> [UserTaskReflectionAnswerDTO]
+    func upsertTaskReflectionAnswers(_ answers: [UserTaskReflectionAnswerUpsertDTO]) async throws
 }
