@@ -15,9 +15,14 @@ enum ModuleTaskMapper {
             day: dto.day,
             title: dto.title,
             description: dto.description,
+            objective: dto.objective,
+            howToComplete: dto.howToComplete ?? dto.legacyInstructions,
+            examples: dto.examples,
             xpReward: dto.xpReward,
             orderIndex: dto.orderIndex,
             isRequired: dto.isRequired,
+            minimumFeedbackCharacters: dto.minimumFeedbackCharacters,
+            isActive: dto.isActive,
             createdAt: dto.createdAt,
             updatedAt: dto.updatedAt
         )

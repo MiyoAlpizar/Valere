@@ -78,4 +78,16 @@ enum ModulesEndpoint {
             ]
         )
     }
+
+    static func reflectionQuestions(moduleID: UUID) -> Endpoint {
+        Endpoint(
+            path: "rest/v1/reflection_questions",
+            method: .get,
+            queryItems: [
+                URLQueryItem(name: "select", value: "*"),
+                URLQueryItem(name: "module_id", value: "eq.\(moduleID.uuidString)"),
+                URLQueryItem(name: "order", value: "day.asc,order_index.asc")
+            ]
+        )
+    }
 }

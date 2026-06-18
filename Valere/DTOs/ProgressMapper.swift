@@ -25,8 +25,13 @@ enum ProgressMapper {
         UserTaskProgress(
             id: dto.id,
             userID: dto.userId,
+            moduleID: dto.moduleId,
             taskID: dto.taskId,
             status: UserProgressStatus(rawValue: dto.status) ?? .locked,
+            progressDate: DateOnlyFormatter.date(from: dto.progressDate) ?? Date.distantPast,
+            feedback: dto.feedback,
+            feedbackCharacterCount: dto.feedbackCharacterCount,
+            xpEarned: dto.xpEarned,
             completedAt: dto.completedAt,
             createdAt: dto.createdAt,
             updatedAt: dto.updatedAt

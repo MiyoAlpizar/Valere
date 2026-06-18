@@ -11,6 +11,11 @@ final class ProfileViewController: BaseViewController {
     private let user: User
     private let scrollView = UIScrollView()
     private let contentStack = UIStackView()
+    private let largeTitleLabel = ValereLargeTitleLabel(title: "Perfil")
+    private lazy var inlineTitleCoordinator = ValereInlineTitleScrollCoordinator(
+        title: "Perfil",
+        navigationItem: navigationItem
+    )
 
     init(user: User) {
         self.user = user
@@ -25,6 +30,7 @@ final class ProfileViewController: BaseViewController {
     override func setupHierarchy() {
         view.addSubview(scrollView)
         scrollView.addSubview(contentStack)
+        contentStack.addArrangedSubview(largeTitleLabel)
         contentStack.addArrangedSubview(makeProfileHeader())
         contentStack.addArrangedSubview(makeStatsCard())
     }
@@ -47,18 +53,22 @@ final class ProfileViewController: BaseViewController {
     }
 
     override func setupStyle() {
+        navigationItem.largeTitleDisplayMode = .never
+        scrollView.contentInsetAdjustmentBehavior = .automatic
+        inlineTitleCoordinator.attach(to: scrollView)
         contentStack.axis = .vertical
         contentStack.spacing = Theme.Spacing.md
     }
 
     private func makeProfileHeader() -> UIView {
-        let container = ValereCardView()
+        let container = ValereCardView(applyShadow: true)
         let stack = UIStackView()
         let avatarView = UIImageView(image: UIImage(systemName: "person.crop.circle.fill"))
         let nameLabel = UILabel()
         let levelLabel = UILabel()
+        let badge = GradientBadge(text: "Perfil", gradient: AppGradientPalette.randomGradient(seed: user.name))
 
-        avatarView.tintColor = Theme.Colors.primaryAccent
+        avatarView.tintColor = .white
         avatarView.contentMode = .scaleAspectFit
         avatarView.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
@@ -67,18 +77,19 @@ final class ProfileViewController: BaseViewController {
         ])
 
         nameLabel.text = user.name
-        nameLabel.font = Theme.Typography.title2
-        nameLabel.textColor = Theme.Colors.primaryText
+        nameLabel.font = AppTypography.title1
+        nameLabel.textColor = AppColors.primaryText
         nameLabel.textAlignment = .center
 
         levelLabel.text = user.currentLevel.rawValue
-        levelLabel.font = Theme.Typography.bodySemibold
-        levelLabel.textColor = Theme.Colors.primaryAccent
+        levelLabel.font = AppTypography.headline
+        levelLabel.textColor = AppColors.secondaryText
         levelLabel.textAlignment = .center
 
         stack.axis = .vertical
         stack.alignment = .center
         stack.spacing = Theme.Spacing.sm
+        stack.addArrangedSubview(badge)
         stack.addArrangedSubview(avatarView)
         stack.addArrangedSubview(nameLabel)
         stack.addArrangedSubview(levelLabel)
@@ -101,6 +112,7 @@ final class ProfileViewController: BaseViewController {
 
         stack.axis = .vertical
         stack.spacing = Theme.Spacing.md
+        stack.addArrangedSubview(AppSectionHeader(title: "Actividad", subtitle: "Resumen personal", symbolName: "chart.bar.fill"))
         stack.addArrangedSubview(makeStatRow(title: "Misiones completadas", value: "\(user.completedMissions)"))
         stack.addArrangedSubview(makeStatRow(title: "Racha actual", value: "\(user.streakDays) días"))
         stack.addArrangedSubview(makeStatRow(title: "Insignias", value: "\(user.earnedBadgeIDs.count)"))
@@ -123,12 +135,12 @@ final class ProfileViewController: BaseViewController {
         let valueLabel = UILabel()
 
         titleLabel.text = title
-        titleLabel.font = Theme.Typography.body
-        titleLabel.textColor = Theme.Colors.secondaryText
+        titleLabel.font = AppTypography.body
+        titleLabel.textColor = AppColors.secondaryText
 
         valueLabel.text = value
-        valueLabel.font = Theme.Typography.bodySemibold
-        valueLabel.textColor = Theme.Colors.primaryText
+        valueLabel.font = AppTypography.headline
+        valueLabel.textColor = AppColors.primaryText
         valueLabel.textAlignment = .right
 
         stack.axis = .horizontal

@@ -9,21 +9,21 @@ import UIKit
 
 enum Theme {
     enum Colors {
-        static let backgroundPrimary = UIColor(hex: 0x0A0A0A)
-        static let backgroundSecondary = UIColor(hex: 0x151515)
-        static let backgroundTertiary = UIColor(hex: 0x202020)
-        static let cardBackground = UIColor(hex: 0x1B1B1B)
-        static let primaryText = UIColor(hex: 0xF5F5F5)
-        static let secondaryText = UIColor(hex: 0xA1A1A1)
-        static let disabledText = UIColor(hex: 0x6B6B6B)
-        static let separator = UIColor(hex: 0x2C2C2C)
-        static let primaryAccent = UIColor(hex: 0xC8A96B)
-        static let primaryAccentPressed = UIColor(hex: 0xB69558)
-        static let success = UIColor(hex: 0x4CAF50)
-        static let warning = UIColor(hex: 0xFFB020)
-        static let error = UIColor(hex: 0xE53935)
-        static let xpProgress = UIColor(hex: 0x3B82F6)
-        static let blackText = UIColor(hex: 0x0A0A0A)
+        static let backgroundPrimary = AppColors.background
+        static let backgroundSecondary = AppColors.elevatedBackground
+        static let backgroundTertiary = AppColors.secondaryBackground
+        static let cardBackground = AppColors.elevatedBackground
+        static let primaryText = AppColors.primaryText
+        static let secondaryText = AppColors.secondaryText
+        static let disabledText = AppColors.tertiaryText
+        static let separator = AppColors.separator
+        static let primaryAccent = UIColor(hex: 0x0A84FF)
+        static let primaryAccentPressed = UIColor(hex: 0x0066CC)
+        static let success = AppColors.success
+        static let warning = AppColors.warning
+        static let error = AppColors.error
+        static let xpProgress = UIColor(hex: 0x64D2FF)
+        static let blackText = UIColor(hex: 0x050506)
 
         static let background = backgroundPrimary
         static let surface = backgroundSecondary
@@ -34,17 +34,17 @@ enum Theme {
     }
 
     enum Typography {
-        static let largeTitle = UIFont.valere(size: 34, weight: .bold)
-        static let title1 = UIFont.valere(size: 30, weight: .bold)
-        static let title2 = UIFont.valere(size: 24, weight: .bold)
-        static let title3 = UIFont.valere(size: 20, weight: .medium)
-        static let headline = UIFont.valere(size: 17, weight: .medium)
-        static let body = UIFont.valere(size: 17, weight: .regular)
-        static let bodySemibold = UIFont.valere(size: 17, weight: .medium)
-        static let subheadline = UIFont.valere(size: 15, weight: .regular)
-        static let caption = UIFont.valere(size: 13, weight: .regular)
-        static let captionSemibold = UIFont.valere(size: 13, weight: .medium)
-        static let small = UIFont.valere(size: 11, weight: .regular)
+        static let largeTitle = AppTypography.largeTitle
+        static let title1 = AppTypography.title1
+        static let title2 = AppTypography.title2
+        static let title3 = AppTypography.title3
+        static let headline = AppTypography.headline
+        static let body = AppTypography.body
+        static let bodySemibold = UIFont.systemFont(ofSize: 17, weight: .semibold)
+        static let subheadline = AppTypography.subheadline
+        static let caption = AppTypography.caption
+        static let captionSemibold = AppTypography.captionSemibold
+        static let small = UIFont.systemFont(ofSize: 11, weight: .regular)
     }
 
     enum Spacing {

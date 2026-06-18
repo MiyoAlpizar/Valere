@@ -74,6 +74,7 @@ final class SupabaseDebugViewController: BaseViewController {
 
     override func setupStyle() {
         title = "Supabase"
+        scrollView.contentInsetAdjustmentBehavior = .automatic
         titleLabel.text = "Supabase"
         environmentLabel.text = SupabaseEnvironment.current.diagnosticDescription
         environmentLabel.textColor = Theme.Colors.secondaryText

@@ -19,6 +19,16 @@ protocol UserProgressRepositoryProtocol {
         completedAt: Date?
     ) async throws
     func fetchTaskProgress(userID: UUID) async throws -> [UserTaskProgress]
-    func upsertTaskProgress(userID: UUID, taskID: UUID, status: UserProgressStatus, completedAt: Date?) async throws
+    func fetchTaskProgress(userID: UUID, moduleID: UUID) async throws -> [UserTaskProgress]
+    func fetchTaskProgress(userID: UUID, moduleID: UUID, progressDate: Date) async throws -> [UserTaskProgress]
+    func upsertTaskProgress(
+        userID: UUID,
+        moduleID: UUID,
+        taskID: UUID,
+        status: UserProgressStatus,
+        progressDate: Date,
+        completedAt: Date?
+    ) async throws
+    func fetchReflections(userID: UUID, moduleID: UUID) async throws -> [UserReflection]
     func saveReflection(userID: UUID, moduleID: UUID, taskDay: Int, questionID: UUID, answer: String) async throws
 }

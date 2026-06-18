@@ -8,18 +8,30 @@
 import UIKit
 
 final class ValerePrimaryButton: ValereButton {
+    private let gradientLayer = CAGradientLayer()
+
     override var isHighlighted: Bool {
         didSet {
-            backgroundColor = isHighlighted
-                ? Theme.Colors.primaryAccentPressed
-                : Theme.Colors.primaryAccent
+            gradientLayer.opacity = isHighlighted ? 0.82 : 1
         }
     }
 
     override func configureBaseStyle() {
         super.configureBaseStyle()
-        backgroundColor = Theme.Colors.primaryAccent
-        setTitleColor(Theme.Colors.blackText, for: .normal)
-        setTitleColor(Theme.Colors.blackText.withAlphaComponent(0.75), for: .highlighted)
+        let gradient = AppGradientPalette.randomGradient(seed: title(for: .normal) ?? "primary")
+        backgroundColor = .clear
+        clipsToBounds = true
+        gradientLayer.colors = gradient.colors.map(\.cgColor)
+        gradientLayer.startPoint = gradient.startPoint
+        gradientLayer.endPoint = gradient.endPoint
+        layer.insertSublayer(gradientLayer, at: 0)
+        setTitleColor(.white, for: .normal)
+        setTitleColor(.white.withAlphaComponent(0.75), for: .highlighted)
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        gradientLayer.frame = bounds
+        gradientLayer.cornerRadius = layer.cornerRadius
     }
 }

@@ -10,8 +10,13 @@ import Foundation
 struct UserTaskProgressDTO: Decodable {
     let id: UUID
     let userId: UUID
+    let moduleId: UUID
     let taskId: UUID
     let status: String
+    let progressDate: String
+    let feedback: String?
+    let feedbackCharacterCount: Int
+    let xpEarned: Int
     let completedAt: Date?
     let createdAt: Date
     let updatedAt: Date
@@ -19,7 +24,12 @@ struct UserTaskProgressDTO: Decodable {
 
 struct UserTaskProgressUpsertDTO: Encodable {
     let userId: UUID
+    let moduleId: UUID
     let taskId: UUID
     let status: String
+    let progressDate: String
+    let feedback: String?
+    let feedbackCharacterCount: Int?
+    let xpEarned: Int?
     let completedAt: Date?
 }

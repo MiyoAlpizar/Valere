@@ -12,28 +12,56 @@ struct CompleteTaskUseCase {
     private let progressRepository: UserProgressRepositoryProtocol
     private let badgesRepository: BadgesRepositoryProtocol
     private let levelsRepository: LevelsRepositoryProtocol
+    private let subscriptionStatusProvider: SubscriptionStatusProviderProtocol
     private let firstTaskBadgeCondition = "complete_first_task"
 
     init(
         modulesRepository: ModulesRepositoryProtocol,
         progressRepository: UserProgressRepositoryProtocol,
         badgesRepository: BadgesRepositoryProtocol,
-        levelsRepository: LevelsRepositoryProtocol
+        levelsRepository: LevelsRepositoryProtocol,
+        subscriptionStatusProvider: SubscriptionStatusProviderProtocol = DevelopmentSubscriptionStatusProvider()
     ) {
         self.modulesRepository = modulesRepository
         self.progressRepository = progressRepository
         self.badgesRepository = badgesRepository
         self.levelsRepository = levelsRepository
+        self.subscriptionStatusProvider = subscriptionStatusProvider
     }
 
     func execute(userID: UUID, taskID: UUID) async throws {
         let completedAt = Date()
         let task = try await modulesRepository.fetchTask(id: taskID)
+        let module = try await modulesRepository.fetchModule(id: task.moduleID)
+        let tasks = try await modulesRepository.fetchTasks(moduleID: task.moduleID)
+        let currentProgress = try await progressRepository.fetchTaskProgress(userID: userID, moduleID: task.moduleID)
+        let todayProgress = try await progressRepository.fetchTaskProgress(
+            userID: userID,
+            moduleID: task.moduleID,
+            progressDate: completedAt
+        )
+
+        guard !todayProgress.contains(where: { $0.status == .completed }) else {
+            throw RepositoryError.validation("Ya completaste tu misión de hoy. Vuelve mañana.")
+        }
+
+        let availability = ModuleDailyProgressRules.availability(
+            for: task,
+            tasks: tasks,
+            progress: currentProgress,
+            today: completedAt
+        )
+
+        guard availability == .unlocked else {
+            throw RepositoryError.validation("Esta misión aún está bloqueada.")
+        }
 
         try await progressRepository.upsertTaskProgress(
             userID: userID,
+            moduleID: task.moduleID,
             taskID: taskID,
             status: .completed,
+            progressDate: completedAt,
             completedAt: completedAt
         )
 
@@ -48,7 +76,14 @@ struct CompleteTaskUseCase {
             currentStreak: max(profile.currentStreak, 1)
         )
 
-        try await updateModuleProgressIfNeeded(userID: userID, task: task, completedAt: completedAt)
+        try await updateModuleProgressIfNeeded(
+            userID: userID,
+            module: module,
+            tasks: tasks,
+            currentProgress: currentProgress,
+            completedTask: task,
+            completedAt: completedAt
+        )
         try await unlockFirstStepBadgeIfNeeded(userID: userID)
     }
 
@@ -63,36 +98,103 @@ struct CompleteTaskUseCase {
         return matchingLevel?.levelNumber ?? 1
     }
 
-    private func updateModuleProgressIfNeeded(userID: UUID, task: ModuleTask, completedAt: Date) async throws {
-        let tasks = try await modulesRepository.fetchTasks(moduleID: task.moduleID)
+    private func updateModuleProgressIfNeeded(
+        userID: UUID,
+        module: ValereModule,
+        tasks: [ModuleTask],
+        currentProgress: [UserTaskProgress],
+        completedTask: ModuleTask,
+        completedAt: Date
+    ) async throws {
         let requiredTaskIDs = Set(tasks.filter(\.isRequired).map(\.id))
+        let existingModuleProgress = try await progressRepository
+            .fetchModuleProgress(userID: userID)
+            .first { $0.moduleID == module.id }
+        let startedAt = existingModuleProgress?.startedAt ?? completedAt
 
         guard !requiredTaskIDs.isEmpty else {
             try await progressRepository.upsertModuleProgress(
                 userID: userID,
-                moduleID: task.moduleID,
+                moduleID: module.id,
                 status: .inProgress,
-                startedAt: completedAt,
+                startedAt: startedAt,
                 completedAt: nil
             )
             return
         }
 
-        let completedTaskIDs = Set(
-            try await progressRepository
-                .fetchTaskProgress(userID: userID)
-                .filter { $0.status == .completed }
-                .map(\.taskID)
-        )
+        var completedTaskIDs = Set(currentProgress.filter { $0.status == .completed }.map(\.taskID))
+        completedTaskIDs.insert(completedTask.id)
 
-        let status: UserProgressStatus = requiredTaskIDs.isSubset(of: completedTaskIDs) ? .completed : .inProgress
+        let daysSinceStarted = Calendar.current.dateComponents(
+            [.day],
+            from: Calendar.current.startOfDay(for: startedAt),
+            to: Calendar.current.startOfDay(for: completedAt)
+        ).day.map { $0 + 1 } ?? 1
+        let hasMinimumDays = daysSinceStarted >= module.minimumDays
+        let hasCompletedRequiredTasks = requiredTaskIDs.isSubset(of: completedTaskIDs)
+        let hasRequiredReflections = try await hasSavedRequiredReflections(userID: userID, moduleID: module.id)
+        let isCompleted = hasCompletedRequiredTasks && hasMinimumDays && hasRequiredReflections
+        let status: UserProgressStatus = isCompleted ? .completed : .inProgress
 
         try await progressRepository.upsertModuleProgress(
             userID: userID,
-            moduleID: task.moduleID,
+            moduleID: module.id,
             status: status,
-            startedAt: completedAt,
-            completedAt: status == .completed ? completedAt : nil
+            startedAt: startedAt,
+            completedAt: isCompleted ? completedAt : nil
+        )
+
+        if isCompleted {
+            try await unlockNextModuleIfAllowed(userID: userID, completedModule: module, completedAt: completedAt)
+        }
+    }
+
+    private func hasSavedRequiredReflections(userID: UUID, moduleID: UUID) async throws -> Bool {
+        let requiredQuestionIDs = Set(
+            try await modulesRepository
+                .fetchReflectionQuestions(moduleID: moduleID)
+                .filter(\.isRequired)
+                .map(\.id)
+        )
+
+        guard !requiredQuestionIDs.isEmpty else {
+            return true
+        }
+
+        let savedQuestionIDs = Set(
+            try await progressRepository
+                .fetchReflections(userID: userID, moduleID: moduleID)
+                .map(\.questionID)
+        )
+
+        return requiredQuestionIDs.isSubset(of: savedQuestionIDs)
+    }
+
+    private func unlockNextModuleIfAllowed(userID: UUID, completedModule: ValereModule, completedAt: Date) async throws {
+        guard subscriptionStatusProvider.hasActiveAccess else {
+            return
+        }
+
+        let modules = try await modulesRepository.fetchActiveModules()
+        guard let nextModule = modules
+            .filter({ $0.orderIndex > completedModule.orderIndex })
+            .sorted(by: { $0.orderIndex < $1.orderIndex })
+            .first else {
+            return
+        }
+
+        let progress = try await progressRepository.fetchModuleProgress(userID: userID)
+        guard !progress.contains(where: { $0.moduleID == nextModule.id && $0.status != .locked }) else {
+            return
+        }
+
+        try await progressRepository.upsertModuleProgress(
+            userID: userID,
+            moduleID: nextModule.id,
+            status: .unlocked,
+            startedAt: nil,
+            completedAt: nil
         )
     }
 

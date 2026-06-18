@@ -38,6 +38,7 @@ create table if not exists public.modules (
   order_index integer not null check (order_index >= 0),
   is_active boolean not null default true,
   required_level integer not null default 1 check (required_level >= 1),
+  minimum_days integer not null default 1 check (minimum_days >= 1),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint modules_title_unique unique (title),
@@ -102,17 +103,50 @@ create table if not exists public.user_module_progress (
 create table if not exists public.user_task_progress (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles(id) on delete cascade,
+  module_id uuid not null references public.modules(id) on delete cascade,
   task_id uuid not null references public.module_tasks(id) on delete cascade,
   status text not null default 'locked',
+  progress_date date not null default current_date,
   completed_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint user_task_progress_status_check check (status in ('locked', 'unlocked', 'in_progress', 'completed')),
   constraint user_task_progress_user_task_unique unique (user_id, task_id),
+  constraint user_task_progress_user_module_date_unique unique (user_id, module_id, progress_date),
   constraint user_task_progress_completed_at_check check (
     status <> 'completed' or completed_at is not null
   )
 );
+
+alter table public.modules
+add column if not exists minimum_days integer not null default 1 check (minimum_days >= 1);
+
+alter table public.user_task_progress
+add column if not exists module_id uuid references public.modules(id) on delete cascade;
+
+update public.user_task_progress as user_task_progress
+set module_id = module_tasks.module_id
+from public.module_tasks as module_tasks
+where user_task_progress.task_id = module_tasks.id
+  and user_task_progress.module_id is null;
+
+alter table public.user_task_progress
+alter column module_id set not null;
+
+alter table public.user_task_progress
+add column if not exists progress_date date not null default current_date;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = 'user_task_progress_user_module_date_unique'
+  ) then
+    alter table public.user_task_progress
+    add constraint user_task_progress_user_module_date_unique unique (user_id, module_id, progress_date);
+  end if;
+end $$;
 
 create table if not exists public.user_reflections (
   id uuid primary key default gen_random_uuid(),
@@ -228,6 +262,7 @@ create index if not exists user_module_progress_status_idx on public.user_module
 
 create index if not exists user_task_progress_user_idx on public.user_task_progress (user_id);
 create index if not exists user_task_progress_task_idx on public.user_task_progress (task_id);
+create index if not exists user_task_progress_user_module_date_idx on public.user_task_progress (user_id, module_id, progress_date);
 create index if not exists user_task_progress_status_idx on public.user_task_progress (status);
 
 create index if not exists user_reflections_user_idx on public.user_reflections (user_id);
@@ -399,7 +434,8 @@ insert into public.modules (
   description,
   order_index,
   is_active,
-  required_level
+  required_level,
+  minimum_days
 ) values
 (
   '11111111-1111-4111-8111-111111111111',
@@ -408,7 +444,8 @@ insert into public.modules (
   'Un módulo de 7 días para entrenar presencia, iniciativa y acción social desde ejercicios simples, medibles y realistas.',
   1,
   true,
-  1
+  1,
+  7
 ),
 (
   '22222222-2222-4222-8222-222222222222',
@@ -417,7 +454,8 @@ insert into public.modules (
   'Entrenamiento para proyectar seguridad con un lenguaje corporal sobrio, natural y congruente.',
   2,
   true,
-  1
+  1,
+  7
 )
 on conflict (id) do update set
   title = excluded.title,
@@ -426,6 +464,7 @@ on conflict (id) do update set
   order_index = excluded.order_index,
   is_active = excluded.is_active,
   required_level = excluded.required_level,
+  minimum_days = excluded.minimum_days,
   updated_at = now();
 
 insert into public.module_tasks (

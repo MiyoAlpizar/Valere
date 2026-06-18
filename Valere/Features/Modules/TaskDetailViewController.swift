@@ -1,0 +1,307 @@
+//
+//  TaskDetailViewController.swift
+//  Valere
+//
+//  Created by Codex on 16/06/26.
+//
+
+import UIKit
+
+final class TaskDetailViewController: BaseViewController {
+    var onCompleteTapped: ((ModuleTask) -> Void)?
+
+    private enum Mode {
+        case flow
+        case feedback
+    }
+
+    private let task: ModuleTask
+    private let scrollView = UIScrollView()
+    private let contentStack = UIStackView()
+    private let ctaContainer = UIView()
+    private let ctaBlurView = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterialDark))
+    private let ctaStack = UIStackView()
+    private let primaryButton = PrimaryGoldButton(title: "Continuar")
+    private let secondaryButton = UIButton(type: .system)
+
+    private lazy var flowView = TaskFlowView(totalSteps: steps.count)
+    private var feedbackView: TaskCompletionFeedbackView?
+    private var currentStepIndex = 0
+    private var mode: Mode = .flow
+
+    private lazy var steps: [TaskFlowStep] = [
+        TaskFlowStep(
+            kind: .introduction,
+            eyebrow: "Día \(task.day)",
+            title: task.title,
+            body: task.description,
+            examples: [],
+            xpReward: task.xpReward
+        ),
+        TaskFlowStep(
+            kind: .objective,
+            eyebrow: "Paso 2",
+            title: "Objetivo",
+            body: normalizedText(task.objective) ?? "Demostrarle a tu cerebro que puedes iniciar contacto con desconocidos.",
+            examples: [],
+            xpReward: nil
+        ),
+        TaskFlowStep(
+            kind: .howToComplete,
+            eyebrow: "Paso 3",
+            title: "Cómo completarla",
+            body: normalizedText(task.howToComplete) ?? "Saluda durante el día usando frases simples. No necesitas continuar la conversación: si saludaste, la misión cuenta.",
+            examples: [],
+            xpReward: nil
+        ),
+        TaskFlowStep(
+            kind: .examples,
+            eyebrow: "Paso 4",
+            title: "Ejemplos",
+            body: examplesBody,
+            examples: parsedExampleChips,
+            xpReward: nil
+        )
+    ]
+
+    private var examplesBody: String {
+        normalizedText(task.examples) ?? "No hay ejemplos definidos para esta misión."
+    }
+
+    private var parsedExampleChips: [String] {
+        let rawExamples = normalizedText(task.examples)?
+            .components(separatedBy: CharacterSet(charactersIn: "\n,;"))
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+
+        guard let rawExamples, rawExamples.count > 1 else {
+            return []
+        }
+
+        return rawExamples
+    }
+
+    init(task: ModuleTask) {
+        self.task = task
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func setupHierarchy() {
+        view.addSubview(scrollView)
+        scrollView.addSubview(contentStack)
+        view.addSubview(ctaContainer)
+        ctaContainer.addSubview(ctaBlurView)
+        ctaContainer.addSubview(ctaStack)
+
+        contentStack.addArrangedSubview(flowView)
+        ctaStack.addArrangedSubview(secondaryButton)
+        ctaStack.addArrangedSubview(primaryButton)
+    }
+
+    override func setupLayout() {
+        scrollView.translatesAutoresizingMaskIntoConstraints = false
+        contentStack.translatesAutoresizingMaskIntoConstraints = false
+        ctaContainer.translatesAutoresizingMaskIntoConstraints = false
+        ctaBlurView.translatesAutoresizingMaskIntoConstraints = false
+        ctaStack.translatesAutoresizingMaskIntoConstraints = false
+
+        NSLayoutConstraint.activate([
+            scrollView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            scrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            scrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            scrollView.bottomAnchor.constraint(equalTo: ctaContainer.topAnchor),
+
+            contentStack.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor, constant: Theme.Spacing.lg),
+            contentStack.leadingAnchor.constraint(equalTo: scrollView.frameLayoutGuide.leadingAnchor, constant: Theme.Spacing.lg),
+            contentStack.trailingAnchor.constraint(equalTo: scrollView.frameLayoutGuide.trailingAnchor, constant: -Theme.Spacing.lg),
+            contentStack.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor, constant: -Theme.Spacing.xl),
+
+            ctaContainer.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            ctaContainer.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            ctaContainer.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
+
+            ctaBlurView.topAnchor.constraint(equalTo: ctaContainer.topAnchor, constant: Theme.Spacing.sm),
+            ctaBlurView.leadingAnchor.constraint(equalTo: ctaContainer.leadingAnchor, constant: Theme.Spacing.md),
+            ctaBlurView.trailingAnchor.constraint(equalTo: ctaContainer.trailingAnchor, constant: -Theme.Spacing.md),
+            ctaBlurView.bottomAnchor.constraint(equalTo: ctaContainer.bottomAnchor, constant: -Theme.Spacing.sm),
+
+            ctaStack.topAnchor.constraint(equalTo: ctaBlurView.contentView.topAnchor, constant: Theme.Spacing.sm),
+            ctaStack.leadingAnchor.constraint(equalTo: ctaBlurView.contentView.leadingAnchor, constant: Theme.Spacing.sm),
+            ctaStack.trailingAnchor.constraint(equalTo: ctaBlurView.contentView.trailingAnchor, constant: -Theme.Spacing.sm),
+            ctaStack.bottomAnchor.constraint(equalTo: ctaBlurView.contentView.bottomAnchor, constant: -Theme.Spacing.sm),
+            secondaryButton.widthAnchor.constraint(equalToConstant: 54),
+            secondaryButton.heightAnchor.constraint(equalToConstant: 54)
+        ])
+    }
+
+    override func setupStyle() {
+        title = "Misión"
+        navigationItem.largeTitleDisplayMode = .never
+        navigationItem.rightBarButtonItem = UIBarButtonItem(
+            image: UIImage(systemName: "checkmark.circle"),
+            style: .plain,
+            target: self,
+            action: #selector(didTapQuickComplete)
+        )
+
+        view.backgroundColor = AppColors.background
+        scrollView.contentInsetAdjustmentBehavior = .automatic
+        scrollView.showsVerticalScrollIndicator = false
+
+        contentStack.axis = .vertical
+        contentStack.spacing = Theme.Spacing.xl
+
+        ctaContainer.backgroundColor = .clear
+        ctaBlurView.layer.cornerRadius = 32
+        ctaBlurView.layer.cornerCurve = .continuous
+        ctaBlurView.layer.borderWidth = 1
+        ctaBlurView.layer.borderColor = UIColor.white.withAlphaComponent(0.12).cgColor
+        ctaBlurView.clipsToBounds = true
+
+        ctaStack.axis = .horizontal
+        ctaStack.alignment = .center
+        ctaStack.distribution = .fill
+        ctaStack.spacing = Theme.Spacing.sm
+        primaryButton.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        primaryButton.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+
+        secondaryButton.setImage(UIImage(systemName: "chevron.left"), for: .normal)
+        secondaryButton.tintColor = AppColors.primaryText
+        secondaryButton.backgroundColor = UIColor.white.withAlphaComponent(0.08)
+        secondaryButton.layer.cornerRadius = 27
+        secondaryButton.layer.cornerCurve = .continuous
+        secondaryButton.layer.borderWidth = 1
+        secondaryButton.layer.borderColor = UIColor.white.withAlphaComponent(0.14).cgColor
+        secondaryButton.isHidden = true
+
+        renderCurrentStep(animated: false)
+    }
+
+    override func bindViewModel() {
+        primaryButton.addTarget(self, action: #selector(didTapPrimaryButton), for: .touchUpInside)
+        secondaryButton.addTarget(self, action: #selector(didTapSecondaryButton), for: .touchUpInside)
+    }
+
+    private func renderCurrentStep(animated: Bool) {
+        mode = .flow
+        flowView.show(step: steps[currentStepIndex], index: currentStepIndex, animated: animated)
+        navigationItem.rightBarButtonItem?.isHidden = currentStepIndex != 0
+        secondaryButton.isHidden = currentStepIndex == 0
+        primaryButton.isEnabled = true
+        primaryButton.setTitle(currentStepIndex == steps.count - 1 ? "Marcar como completada" : "Continuar", for: .normal)
+        scrollView.setContentOffset(.zero, animated: animated)
+    }
+
+    private func showFeedback() {
+        mode = .feedback
+        navigationItem.rightBarButtonItem?.isHidden = true
+        primaryButton.setTitle("Completar misión", for: .normal)
+        primaryButton.isEnabled = false
+        secondaryButton.isHidden = false
+
+        let feedbackView = TaskCompletionFeedbackView(minimumCharacters: task.minimumFeedbackCharacters)
+        feedbackView.onValidationChange = { [weak self] isValid in
+            self?.primaryButton.isEnabled = isValid
+        }
+
+        transitionContent(to: feedbackView)
+        self.feedbackView = feedbackView
+        scrollView.setContentOffset(.zero, animated: true)
+    }
+
+    private func transitionContent(to nextView: UIView) {
+        nextView.translatesAutoresizingMaskIntoConstraints = false
+        guard let currentView = contentStack.arrangedSubviews.first else {
+            contentStack.addArrangedSubview(nextView)
+            return
+        }
+
+        UIView.transition(
+            with: contentStack,
+            duration: Theme.Animation.medium,
+            options: [.transitionCrossDissolve, .allowUserInteraction]
+        ) {
+            self.contentStack.removeArrangedSubview(currentView)
+            currentView.removeFromSuperview()
+            self.contentStack.addArrangedSubview(nextView)
+        }
+    }
+
+    private func completeTask() {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        onCompleteTapped?(task)
+    }
+
+    private func requestFeedbackOrComplete() {
+        guard task.minimumFeedbackCharacters > 0 else {
+            completeTask()
+            return
+        }
+
+        if let feedbackView, feedbackView.isValid {
+            completeTask()
+        } else {
+            showFeedback()
+        }
+    }
+
+    private func normalizedText(_ text: String?) -> String? {
+        let normalized = text?
+            .replacingOccurrences(of: "\\r\\n", with: "\n")
+            .replacingOccurrences(of: "\\n", with: "\n")
+            .replacingOccurrences(of: "\\r", with: "\n")
+            .replacingOccurrences(of: "\\t", with: "\t")
+        let trimmed = normalized?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed?.isEmpty == false ? trimmed : nil
+    }
+
+    @objc private func didTapPrimaryButton() {
+        switch mode {
+        case .flow:
+            guard currentStepIndex == steps.count - 1 else {
+                currentStepIndex += 1
+                renderCurrentStep(animated: true)
+                return
+            }
+            requestFeedbackOrComplete()
+        case .feedback:
+            guard feedbackView?.isValid == true else { return }
+            completeTask()
+        }
+    }
+
+    @objc private func didTapSecondaryButton() {
+        switch mode {
+        case .flow:
+            guard currentStepIndex > 0 else { return }
+            currentStepIndex -= 1
+            renderCurrentStep(animated: true)
+        case .feedback:
+            feedbackView = nil
+            transitionContent(to: flowView)
+            renderCurrentStep(animated: false)
+        }
+    }
+
+    @objc private func didTapQuickComplete() {
+        let alertController = UIAlertController(
+            title: "¿Ya realizaste esta tarea en la vida real?",
+            message: nil,
+            preferredStyle: .alert
+        )
+        alertController.addAction(
+            UIAlertAction(title: "Aún no", style: .cancel)
+        )
+        alertController.addAction(
+            UIAlertAction(title: "Sí, completar", style: .default) { [weak self] _ in
+                self?.requestFeedbackOrComplete()
+            }
+        )
+        present(alertController, animated: true)
+    }
+}

@@ -9,41 +9,50 @@ import UIKit
 
 enum ThemeApplier {
     static func apply() {
-        let navigationAppearance = UINavigationBarAppearance()
-        navigationAppearance.configureWithOpaqueBackground()
-        navigationAppearance.backgroundColor = Theme.Colors.backgroundPrimary
-        navigationAppearance.shadowColor = .clear
-        navigationAppearance.titleTextAttributes = [
-            .foregroundColor: Theme.Colors.primaryText,
-            .font: Theme.Typography.headline
+        let inlineNavigationAppearance = UINavigationBarAppearance()
+        inlineNavigationAppearance.configureWithTransparentBackground()
+        inlineNavigationAppearance.backgroundEffect = UIBlurEffect(style: .systemUltraThinMaterialDark)
+        inlineNavigationAppearance.backgroundColor = AppColors.background.withAlphaComponent(0.82)
+        inlineNavigationAppearance.shadowColor = .clear
+        inlineNavigationAppearance.titleTextAttributes = [
+            .foregroundColor: AppColors.primaryText,
+            .font: AppTypography.headline
         ]
-        navigationAppearance.largeTitleTextAttributes = [
-            .foregroundColor: Theme.Colors.primaryText,
-            .font: Theme.Typography.largeTitle
+        inlineNavigationAppearance.largeTitleTextAttributes = [
+            .foregroundColor: AppColors.primaryText,
+            .font: AppTypography.largeTitle
         ]
 
-        UINavigationBar.appearance().standardAppearance = navigationAppearance
-        UINavigationBar.appearance().scrollEdgeAppearance = navigationAppearance
-        UINavigationBar.appearance().compactAppearance = navigationAppearance
-        UINavigationBar.appearance().tintColor = Theme.Colors.primaryAccent
+        let largeTitleNavigationAppearance = UINavigationBarAppearance()
+        largeTitleNavigationAppearance.configureWithTransparentBackground()
+        largeTitleNavigationAppearance.backgroundColor = AppColors.background
+        largeTitleNavigationAppearance.shadowColor = .clear
+        largeTitleNavigationAppearance.titleTextAttributes = inlineNavigationAppearance.titleTextAttributes
+        largeTitleNavigationAppearance.largeTitleTextAttributes = inlineNavigationAppearance.largeTitleTextAttributes
+
+        UINavigationBar.appearance().standardAppearance = inlineNavigationAppearance
+        UINavigationBar.appearance().compactAppearance = inlineNavigationAppearance
+        UINavigationBar.appearance().scrollEdgeAppearance = largeTitleNavigationAppearance
+        UINavigationBar.appearance().tintColor = AppColors.primaryText
 
         let tabBarAppearance = UITabBarAppearance()
-        tabBarAppearance.configureWithOpaqueBackground()
-        tabBarAppearance.backgroundColor = Theme.Colors.backgroundSecondary
-        tabBarAppearance.shadowColor = Theme.Colors.separator
-        tabBarAppearance.stackedLayoutAppearance.selected.iconColor = Theme.Colors.primaryAccent
+        tabBarAppearance.configureWithTransparentBackground()
+        tabBarAppearance.backgroundEffect = UIBlurEffect(style: .systemUltraThinMaterialDark)
+        tabBarAppearance.backgroundColor = AppColors.elevatedBackground.withAlphaComponent(0.72)
+        tabBarAppearance.shadowColor = UIColor.white.withAlphaComponent(0.10)
+        tabBarAppearance.stackedLayoutAppearance.selected.iconColor = .white
         tabBarAppearance.stackedLayoutAppearance.selected.titleTextAttributes = [
-            .foregroundColor: Theme.Colors.primaryAccent,
-            .font: Theme.Typography.captionSemibold
+            .foregroundColor: AppColors.primaryText,
+            .font: AppTypography.captionSemibold
         ]
-        tabBarAppearance.stackedLayoutAppearance.normal.iconColor = Theme.Colors.disabledText
+        tabBarAppearance.stackedLayoutAppearance.normal.iconColor = AppColors.tertiaryText
         tabBarAppearance.stackedLayoutAppearance.normal.titleTextAttributes = [
-            .foregroundColor: Theme.Colors.disabledText,
-            .font: Theme.Typography.caption
+            .foregroundColor: AppColors.tertiaryText,
+            .font: AppTypography.caption
         ]
 
         UITabBar.appearance().standardAppearance = tabBarAppearance
         UITabBar.appearance().scrollEdgeAppearance = tabBarAppearance
-        UITabBar.appearance().tintColor = Theme.Colors.primaryAccent
+        UITabBar.appearance().tintColor = .white
     }
 }

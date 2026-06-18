@@ -14,9 +14,11 @@ enum ModuleMapper {
             title: dto.title,
             subtitle: dto.subtitle,
             description: dto.description,
+            videoURL: dto.videoUrl.flatMap(URL.init(string:)),
             orderIndex: dto.orderIndex,
             isActive: dto.isActive,
             requiredLevel: dto.requiredLevel,
+            minimumDays: dto.minimumDays,
             createdAt: dto.createdAt,
             updatedAt: dto.updatedAt
         )

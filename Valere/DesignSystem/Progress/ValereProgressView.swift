@@ -10,6 +10,7 @@ import UIKit
 final class ValereProgressView: UIView {
     private let trackView = UIView()
     private let progressView = UIView()
+    private let gradientLayer = CAGradientLayer()
     private var progressWidthConstraint: NSLayoutConstraint?
     private(set) var progress: CGFloat = 0
 
@@ -31,6 +32,8 @@ final class ValereProgressView: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         progressWidthConstraint?.constant = bounds.width * progress
+        gradientLayer.frame = progressView.bounds
+        gradientLayer.cornerRadius = 6
     }
 
     private func configure() {
@@ -38,14 +41,18 @@ final class ValereProgressView: UIView {
         heightAnchor.constraint(equalToConstant: 12).isActive = true
         backgroundColor = .clear
 
-        trackView.backgroundColor = Theme.Colors.backgroundTertiary
+        trackView.backgroundColor = UIColor.white.withAlphaComponent(0.10)
         trackView.layer.cornerRadius = 6
         trackView.layer.cornerCurve = .continuous
         trackView.clipsToBounds = true
 
-        progressView.backgroundColor = Theme.Colors.xpProgress
         progressView.layer.cornerRadius = 6
         progressView.layer.cornerCurve = .continuous
+        let gradient = AppGradientPalette.randomGradient(seed: "progress")
+        gradientLayer.colors = gradient.colors.map(\.cgColor)
+        gradientLayer.startPoint = gradient.startPoint
+        gradientLayer.endPoint = gradient.endPoint
+        progressView.layer.insertSublayer(gradientLayer, at: 0)
 
         addSubview(trackView)
         trackView.addSubview(progressView)
@@ -83,5 +90,11 @@ final class ValereProgressView: UIView {
         ) {
             self.layoutIfNeeded()
         }
+    }
+
+    override func layoutSublayers(of layer: CALayer) {
+        super.layoutSublayers(of: layer)
+        gradientLayer.frame = progressView.bounds
+        gradientLayer.cornerRadius = 6
     }
 }

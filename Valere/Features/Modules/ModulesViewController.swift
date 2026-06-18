@@ -15,9 +15,14 @@ final class ModulesViewController: BaseViewController {
 
     private let scrollView = UIScrollView()
     private let contentStack = UIStackView()
-    private let loadingIndicator = UIActivityIndicatorView(style: .large)
+    private let loadingView = ValereLoadingView()
     private let messageLabel = ValereBodyLabel()
     private let retryButton = ValereSecondaryButton(title: "Reintentar")
+    private let largeTitleLabel = ValereLargeTitleLabel(title: "Módulos")
+    private lazy var inlineTitleCoordinator = ValereInlineTitleScrollCoordinator(
+        title: "Módulos",
+        navigationItem: navigationItem
+    )
 
     init(viewModel: ModulesViewModel) {
         self.viewModel = viewModel
@@ -32,7 +37,8 @@ final class ModulesViewController: BaseViewController {
     override func setupHierarchy() {
         view.addSubview(scrollView)
         scrollView.addSubview(contentStack)
-        view.addSubview(loadingIndicator)
+        contentStack.addArrangedSubview(largeTitleLabel)
+        view.addSubview(loadingView)
         view.addSubview(messageLabel)
         view.addSubview(retryButton)
     }
@@ -40,7 +46,6 @@ final class ModulesViewController: BaseViewController {
     override func setupLayout() {
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         contentStack.translatesAutoresizingMaskIntoConstraints = false
-        loadingIndicator.translatesAutoresizingMaskIntoConstraints = false
         messageLabel.translatesAutoresizingMaskIntoConstraints = false
 
         NSLayoutConstraint.activate([
@@ -54,8 +59,8 @@ final class ModulesViewController: BaseViewController {
             contentStack.trailingAnchor.constraint(equalTo: scrollView.frameLayoutGuide.trailingAnchor, constant: -Theme.Spacing.md),
             contentStack.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor, constant: -Theme.Spacing.lg),
 
-            loadingIndicator.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            loadingIndicator.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+            loadingView.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            loadingView.centerYAnchor.constraint(equalTo: view.centerYAnchor),
 
             messageLabel.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: Theme.Spacing.lg),
             messageLabel.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -Theme.Spacing.lg),
@@ -68,11 +73,12 @@ final class ModulesViewController: BaseViewController {
 
     override func setupStyle() {
         navigationItem.largeTitleDisplayMode = .never
+        scrollView.contentInsetAdjustmentBehavior = .automatic
+        inlineTitleCoordinator.attach(to: scrollView)
 
         contentStack.axis = .vertical
         contentStack.spacing = Theme.Spacing.md
 
-        loadingIndicator.color = Theme.Colors.primaryAccent
         messageLabel.textAlignment = .center
         messageLabel.numberOfLines = 0
         retryButton.isHidden = true
@@ -97,10 +103,10 @@ final class ModulesViewController: BaseViewController {
             scrollView.isHidden = true
             retryButton.isHidden = true
             messageLabel.isHidden = true
-            loadingIndicator.startAnimating()
+            loadingView.startAnimating()
         case .loaded(let modules):
             self.modules = modules
-            loadingIndicator.stopAnimating()
+            loadingView.stopAnimating()
             scrollView.isHidden = false
             showMessage(nil)
             renderModuleCards(modules)
@@ -108,7 +114,7 @@ final class ModulesViewController: BaseViewController {
             modules = []
             clearModuleCards()
             scrollView.isHidden = true
-            loadingIndicator.stopAnimating()
+            loadingView.stopAnimating()
             showMessage(message)
             retryButton.isHidden = false
         }
@@ -124,41 +130,39 @@ final class ModulesViewController: BaseViewController {
 
         modules.enumerated().forEach { index, module in
             let status: ModuleVisualStatus = index == 0 ? .unlocked : .locked
-            contentStack.addArrangedSubview(makeModuleCard(module, status: status))
+            contentStack.addArrangedSubview(makeModuleCard(module, status: status, index: index))
         }
     }
 
-    private func makeModuleCard(_ module: ValereModule, status: ModuleVisualStatus) -> UIView {
-        let container = ValereCardView()
+    private func makeModuleCard(_ module: ValereModule, status: ModuleVisualStatus, index: Int) -> UIView {
+        let container = ValereCardView(applyShadow: status != .locked)
         let stack = UIStackView()
         let headerStack = UIStackView()
         let titleLabel = UILabel()
-        let statusLabel = UILabel()
+        let statusLabel = GradientBadge(
+            text: status.title,
+            gradient: AppGradientPalette.randomGradient(seed: module.title)
+        )
         let subtitleLabel = UILabel()
+        let iconView = UIImageView(image: UIImage(systemName: index == 0 ? "figure.walk.motion" : "lock.fill"))
 
         titleLabel.text = module.title
-        titleLabel.font = Theme.Typography.headline
-        titleLabel.textColor = status == .locked ? Theme.Colors.secondaryText : Theme.Colors.primaryText
+        titleLabel.font = AppTypography.title3
+        titleLabel.textColor = status == .locked ? AppColors.secondaryText : AppColors.primaryText
         titleLabel.numberOfLines = 0
 
-        statusLabel.text = status.title
-        statusLabel.font = Theme.Typography.caption
-        statusLabel.textColor = status.textColor
-        statusLabel.backgroundColor = status.backgroundColor
-        statusLabel.layer.cornerRadius = Theme.Radius.small
-        statusLabel.layer.cornerCurve = .continuous
-        statusLabel.clipsToBounds = true
-        statusLabel.textAlignment = .center
-        statusLabel.setContentHuggingPriority(.required, for: .horizontal)
-
         subtitleLabel.text = module.subtitle ?? module.description ?? ""
-        subtitleLabel.font = Theme.Typography.subheadline
-        subtitleLabel.textColor = Theme.Colors.secondaryText
+        subtitleLabel.font = AppTypography.subheadline
+        subtitleLabel.textColor = AppColors.secondaryText
         subtitleLabel.numberOfLines = 0
 
+        iconView.tintColor = status == .locked ? AppColors.tertiaryText : .white
+        iconView.contentMode = .scaleAspectFit
+
         headerStack.axis = .horizontal
-        headerStack.alignment = .top
+        headerStack.alignment = .center
         headerStack.spacing = Theme.Spacing.sm
+        headerStack.addArrangedSubview(iconView)
         headerStack.addArrangedSubview(titleLabel)
         headerStack.addArrangedSubview(statusLabel)
 
@@ -170,8 +174,8 @@ final class ModulesViewController: BaseViewController {
         container.addContentSubview(stack)
         stack.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
-            statusLabel.heightAnchor.constraint(equalToConstant: 24),
-            statusLabel.widthAnchor.constraint(greaterThanOrEqualToConstant: 72),
+            iconView.widthAnchor.constraint(equalToConstant: 26),
+            iconView.heightAnchor.constraint(equalToConstant: 26),
             stack.topAnchor.constraint(equalTo: container.contentView.topAnchor),
             stack.leadingAnchor.constraint(equalTo: container.contentView.leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: container.contentView.trailingAnchor),
@@ -191,10 +195,12 @@ final class ModulesViewController: BaseViewController {
     }
 
     private func clearModuleCards() {
-        contentStack.arrangedSubviews.forEach { view in
-            contentStack.removeArrangedSubview(view)
-            view.removeFromSuperview()
-        }
+        contentStack.arrangedSubviews
+            .filter { $0 !== largeTitleLabel }
+            .forEach { view in
+                contentStack.removeArrangedSubview(view)
+                view.removeFromSuperview()
+            }
     }
 
     private func showMessage(_ message: String?) {
@@ -209,11 +215,11 @@ final class ModulesViewController: BaseViewController {
 
     @objc private func didTapModuleCard(_ gesture: UITapGestureRecognizer) {
         guard let selectedIndex = contentStack.arrangedSubviews.firstIndex(where: { $0 === gesture.view }),
-              modules.indices.contains(selectedIndex) else {
+              modules.indices.contains(selectedIndex - 1) else {
             return
         }
 
-        let module = modules[selectedIndex]
+        let module = modules[selectedIndex - 1]
         guard module.title == "Rompiendo la Barrera Social" else {
             return
         }
@@ -231,26 +237,26 @@ private enum ModuleVisualStatus {
     var title: String {
         switch self {
         case .locked:
-            return "locked"
+            return "Bloqueado"
         case .unlocked:
-            return "unlocked"
+            return "Disponible"
         case .inProgress:
-            return "inProgress"
+            return "En curso"
         case .completed:
-            return "completed"
+            return "Completado"
         }
     }
 
     var textColor: UIColor {
         switch self {
         case .locked:
-            return Theme.Colors.disabledText
+            return AppColors.tertiaryText
         case .unlocked:
-            return Theme.Colors.primaryAccent
+            return AppGradientPalette.options[0].colors.first ?? .systemBlue
         case .inProgress:
-            return Theme.Colors.xpProgress
+            return AppGradientPalette.options[4].colors.first ?? .systemPurple
         case .completed:
-            return Theme.Colors.success
+            return AppColors.success
         }
     }
 

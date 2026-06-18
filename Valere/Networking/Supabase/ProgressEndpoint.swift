@@ -67,6 +67,32 @@ enum ProgressEndpoint {
         )
     }
 
+    static func userTaskProgress(userID: UUID, moduleID: UUID) -> Endpoint {
+        Endpoint(
+            path: "rest/v1/user_task_progress",
+            method: .get,
+            queryItems: [
+                URLQueryItem(name: "select", value: "*"),
+                URLQueryItem(name: "user_id", value: "eq.\(userID.uuidString)"),
+                URLQueryItem(name: "module_id", value: "eq.\(moduleID.uuidString)"),
+                URLQueryItem(name: "order", value: "progress_date.asc,created_at.asc")
+            ]
+        )
+    }
+
+    static func userTaskProgress(userID: UUID, moduleID: UUID, progressDate: Date) -> Endpoint {
+        Endpoint(
+            path: "rest/v1/user_task_progress",
+            method: .get,
+            queryItems: [
+                URLQueryItem(name: "select", value: "*"),
+                URLQueryItem(name: "user_id", value: "eq.\(userID.uuidString)"),
+                URLQueryItem(name: "module_id", value: "eq.\(moduleID.uuidString)"),
+                URLQueryItem(name: "progress_date", value: "eq.\(DateOnlyFormatter.string(from: progressDate))")
+            ]
+        )
+    }
+
     static func upsertTaskProgress() -> Endpoint {
         Endpoint(
             path: "rest/v1/user_task_progress",
@@ -89,6 +115,18 @@ enum ProgressEndpoint {
             ],
             headers: [
                 "Prefer": "resolution=merge-duplicates,return=minimal"
+            ]
+        )
+    }
+
+    static func userReflections(userID: UUID, moduleID: UUID) -> Endpoint {
+        Endpoint(
+            path: "rest/v1/user_reflections",
+            method: .get,
+            queryItems: [
+                URLQueryItem(name: "select", value: "*"),
+                URLQueryItem(name: "user_id", value: "eq.\(userID.uuidString)"),
+                URLQueryItem(name: "module_id", value: "eq.\(moduleID.uuidString)")
             ]
         )
     }

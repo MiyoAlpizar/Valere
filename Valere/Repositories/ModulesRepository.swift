@@ -81,6 +81,17 @@ final class SupabaseModulesRepository: ModulesRepositoryProtocol {
         }
     }
 
+    func fetchReflectionQuestions(moduleID: UUID) async throws -> [ReflectionQuestion] {
+        do {
+            let dtos: [ReflectionQuestionDTO] = try await apiClient.request(
+                ModulesEndpoint.reflectionQuestions(moduleID: moduleID)
+            )
+            return dtos.map(ReflectionQuestionMapper.map)
+        } catch {
+            throw RepositoryError.map(error)
+        }
+    }
+
     func fetchReflectionQuestions(moduleID: UUID, day: Int) async throws -> [ReflectionQuestion] {
         do {
             let dtos: [ReflectionQuestionDTO] = try await apiClient.request(

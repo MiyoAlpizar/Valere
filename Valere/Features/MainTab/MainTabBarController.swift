@@ -23,6 +23,8 @@ final class MainTabBarController: UITabBarController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        overrideUserInterfaceStyle = .dark
+        AppTabBar.apply(to: tabBar)
         modulesCoordinator.start()
 
         viewControllers = [
@@ -31,12 +33,15 @@ final class MainTabBarController: UITabBarController {
                 title: "Inicio",
                 imageName: ValereIcon.home
             ),
+            
             modulesCoordinator.navigationController ?? UINavigationController(),
+            
             makeNavigationController(
                 rootViewController: AchievementsViewController(badges: dataProvider.badges),
                 title: "Logros",
                 imageName: ValereIcon.achievements
             ),
+            
             makeNavigationController(
                 rootViewController: ProfileViewController(user: dataProvider.currentUser),
                 title: "Perfil",
@@ -57,6 +62,9 @@ final class MainTabBarController: UITabBarController {
             selectedImage: UIImage(systemName: imageName)
         )
 
-        return UINavigationController(rootViewController: rootViewController)
+        let navigationController = UINavigationController(rootViewController: rootViewController)
+        navigationController.navigationBar.prefersLargeTitles = false
+        rootViewController.navigationItem.largeTitleDisplayMode = .never
+        return navigationController
     }
 }

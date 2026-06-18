@@ -12,6 +12,11 @@ final class HomeViewController: BaseViewController {
 
     private let scrollView = UIScrollView()
     private let contentStack = UIStackView()
+    private let largeTitleLabel = ValereLargeTitleLabel(title: "Inicio")
+    private lazy var inlineTitleCoordinator = ValereInlineTitleScrollCoordinator(
+        title: "Inicio",
+        navigationItem: navigationItem
+    )
 
     init(dataProvider: MockDataProvider) {
         self.dataProvider = dataProvider
@@ -27,6 +32,7 @@ final class HomeViewController: BaseViewController {
         view.addSubview(scrollView)
         scrollView.addSubview(contentStack)
 
+        contentStack.addArrangedSubview(largeTitleLabel)
         contentStack.addArrangedSubview(makeBrandHeader())
         contentStack.addArrangedSubview(makeHeroView())
         contentStack.addArrangedSubview(makeSectionTitle("Misión sugerida"))
@@ -60,6 +66,8 @@ final class HomeViewController: BaseViewController {
 
     override func setupStyle() {
         navigationItem.largeTitleDisplayMode = .never
+        scrollView.contentInsetAdjustmentBehavior = .automatic
+        inlineTitleCoordinator.attach(to: scrollView)
         contentStack.axis = .vertical
         contentStack.spacing = Theme.Spacing.md
     }
@@ -72,15 +80,15 @@ final class HomeViewController: BaseViewController {
         brandLabel.attributedText = NSAttributedString(
             string: "VALERE",
             attributes: [
-                .font: Theme.Typography.headline,
-                .foregroundColor: Theme.Colors.primaryText,
+                .font: AppTypography.captionSemibold,
+                .foregroundColor: AppColors.secondaryText,
                 .kern: 1.4
             ]
         )
 
         subtitleLabel.text = "El valor de actuar"
-        subtitleLabel.font = Theme.Typography.subheadline
-        subtitleLabel.textColor = Theme.Colors.secondaryText
+        subtitleLabel.font = AppTypography.title3
+        subtitleLabel.textColor = AppColors.primaryText
 
         stack.axis = .vertical
         stack.spacing = Theme.Spacing.xs
@@ -91,19 +99,23 @@ final class HomeViewController: BaseViewController {
 
     private func makeHeroView() -> UIView {
         let user = dataProvider.currentUser
-        let container = ValereCardView()
+        let container = ValereCardView(applyShadow: true)
         let stack = UIStackView()
         let nameLabel = UILabel()
         let levelLabel = UILabel()
         let metricsStack = UIStackView()
+        let badge = GradientBadge(
+            text: "Nivel \(user.completedMissions)",
+            gradient: AppGradientPalette.randomGradient(seed: user.name)
+        )
 
         nameLabel.text = user.name
-        nameLabel.font = Theme.Typography.title1
-        nameLabel.textColor = Theme.Colors.primaryText
+        nameLabel.font = AppTypography.title1
+        nameLabel.textColor = AppColors.primaryText
 
-        levelLabel.text = "Nivel \(user.completedMissions) · \(user.currentLevel.rawValue)"
-        levelLabel.font = Theme.Typography.subheadline
-        levelLabel.textColor = Theme.Colors.secondaryText
+        levelLabel.text = user.currentLevel.rawValue
+        levelLabel.font = AppTypography.subheadline
+        levelLabel.textColor = AppColors.secondaryText
 
         metricsStack.axis = .horizontal
         metricsStack.distribution = .fillEqually
@@ -113,6 +125,7 @@ final class HomeViewController: BaseViewController {
 
         stack.axis = .vertical
         stack.spacing = Theme.Spacing.md
+        stack.addArrangedSubview(badge)
         stack.addArrangedSubview(nameLabel)
         stack.addArrangedSubview(levelLabel)
         stack.addArrangedSubview(metricsStack)
@@ -135,12 +148,12 @@ final class HomeViewController: BaseViewController {
         let titleLabel = UILabel()
 
         valueLabel.text = value
-        valueLabel.font = Theme.Typography.headline
-        valueLabel.textColor = Theme.Colors.primaryText
+        valueLabel.font = AppTypography.title3
+        valueLabel.textColor = AppColors.primaryText
 
         titleLabel.text = title
-        titleLabel.font = Theme.Typography.caption
-        titleLabel.textColor = Theme.Colors.secondaryText
+        titleLabel.font = AppTypography.caption
+        titleLabel.textColor = AppColors.secondaryText
 
         stack.axis = .vertical
         stack.spacing = Theme.Spacing.xs
@@ -152,8 +165,8 @@ final class HomeViewController: BaseViewController {
     private func makeSectionTitle(_ title: String) -> UILabel {
         let label = UILabel()
         label.text = title
-        label.font = Theme.Typography.headline
-        label.textColor = Theme.Colors.primaryText
+        label.font = AppTypography.title3
+        label.textColor = AppColors.primaryText
         return label
     }
 
@@ -165,17 +178,17 @@ final class HomeViewController: BaseViewController {
         let pointsLabel = UILabel()
 
         titleLabel.text = mission.title
-        titleLabel.font = Theme.Typography.bodySemibold
-        titleLabel.textColor = Theme.Colors.primaryText
+        titleLabel.font = AppTypography.headline
+        titleLabel.textColor = AppColors.primaryText
 
         descriptionLabel.text = mission.description
-        descriptionLabel.font = Theme.Typography.body
-        descriptionLabel.textColor = Theme.Colors.secondaryText
+        descriptionLabel.font = AppTypography.body
+        descriptionLabel.textColor = AppColors.secondaryText
         descriptionLabel.numberOfLines = 0
 
         pointsLabel.text = "+\(mission.points) pts"
-        pointsLabel.font = Theme.Typography.caption
-        pointsLabel.textColor = Theme.Colors.primaryAccent
+        pointsLabel.font = AppTypography.captionSemibold
+        pointsLabel.textColor = AppGradientPalette.randomGradient(seed: mission.title).colors.first
 
         stack.axis = .vertical
         stack.spacing = Theme.Spacing.sm
@@ -202,8 +215,8 @@ final class HomeViewController: BaseViewController {
         let progressView = ValereProgressView()
 
         titleLabel.text = module.title
-        titleLabel.font = Theme.Typography.bodySemibold
-        titleLabel.textColor = Theme.Colors.primaryText
+        titleLabel.font = AppTypography.headline
+        titleLabel.textColor = AppColors.primaryText
 
         progressView.setProgress(module.progress, animated: false)
 

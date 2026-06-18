@@ -9,6 +9,7 @@ import UIKit
 
 final class ValereCardView: UIView {
     let contentView = UIView()
+    private let blurView = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterialDark))
 
     init(applyShadow: Bool = false) {
         super.init(frame: .zero)
@@ -25,23 +26,30 @@ final class ValereCardView: UIView {
     }
 
     private func configure(applyShadow: Bool) {
-        backgroundColor = Theme.Colors.cardBackground
-        layer.cornerRadius = Theme.Radius.large
+        backgroundColor = UIColor.white.withAlphaComponent(0.045)
+        layer.cornerRadius = 28
         layer.cornerCurve = .continuous
         layer.borderWidth = 1
-        layer.borderColor = Theme.Colors.separator.withAlphaComponent(0.7).cgColor
+        layer.borderColor = UIColor.white.withAlphaComponent(0.12).cgColor
+        clipsToBounds = true
         if applyShadow {
             Theme.Shadows.subtle(on: layer)
         }
 
+        addSubview(blurView)
         addSubview(contentView)
+        blurView.translatesAutoresizingMaskIntoConstraints = false
         contentView.translatesAutoresizingMaskIntoConstraints = false
 
         NSLayoutConstraint.activate([
-            contentView.topAnchor.constraint(equalTo: topAnchor, constant: Theme.Spacing.md),
-            contentView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Theme.Spacing.md),
-            contentView.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Theme.Spacing.md),
-            contentView.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Theme.Spacing.md)
+            blurView.topAnchor.constraint(equalTo: topAnchor),
+            blurView.leadingAnchor.constraint(equalTo: leadingAnchor),
+            blurView.trailingAnchor.constraint(equalTo: trailingAnchor),
+            blurView.bottomAnchor.constraint(equalTo: bottomAnchor),
+            contentView.topAnchor.constraint(equalTo: topAnchor, constant: Theme.Spacing.lg),
+            contentView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Theme.Spacing.lg),
+            contentView.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Theme.Spacing.lg),
+            contentView.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Theme.Spacing.lg)
         ])
     }
 }

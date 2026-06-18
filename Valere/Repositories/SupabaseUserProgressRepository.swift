@@ -80,16 +80,61 @@ final class SupabaseUserProgressRepository: UserProgressRepositoryProtocol {
         }
     }
 
-    func upsertTaskProgress(userID: UUID, taskID: UUID, status: UserProgressStatus, completedAt: Date?) async throws {
+    func fetchTaskProgress(userID: UUID, moduleID: UUID) async throws -> [UserTaskProgress] {
+        do {
+            let dtos: [UserTaskProgressDTO] = try await apiClient.request(
+                ProgressEndpoint.userTaskProgress(userID: userID, moduleID: moduleID)
+            )
+            return dtos.map(ProgressMapper.map)
+        } catch {
+            throw RepositoryError.map(error)
+        }
+    }
+
+    func fetchTaskProgress(userID: UUID, moduleID: UUID, progressDate: Date) async throws -> [UserTaskProgress] {
+        do {
+            let dtos: [UserTaskProgressDTO] = try await apiClient.request(
+                ProgressEndpoint.userTaskProgress(userID: userID, moduleID: moduleID, progressDate: progressDate)
+            )
+            return dtos.map(ProgressMapper.map)
+        } catch {
+            throw RepositoryError.map(error)
+        }
+    }
+
+    func upsertTaskProgress(
+        userID: UUID,
+        moduleID: UUID,
+        taskID: UUID,
+        status: UserProgressStatus,
+        progressDate: Date,
+        completedAt: Date?
+    ) async throws {
         let body = UserTaskProgressUpsertDTO(
             userId: userID,
+            moduleId: moduleID,
             taskId: taskID,
             status: status.rawValue,
+            progressDate: DateOnlyFormatter.string(from: progressDate),
+            feedback: nil,
+            feedbackCharacterCount: nil,
+            xpEarned: nil,
             completedAt: completedAt
         )
 
         do {
             try await apiClient.requestNoResponse(ProgressEndpoint.upsertTaskProgress(), body: body)
+        } catch {
+            throw RepositoryError.map(error)
+        }
+    }
+
+    func fetchReflections(userID: UUID, moduleID: UUID) async throws -> [UserReflection] {
+        do {
+            let dtos: [UserReflectionDTO] = try await apiClient.request(
+                ProgressEndpoint.userReflections(userID: userID, moduleID: moduleID)
+            )
+            return dtos.map(ProgressMapper.map)
         } catch {
             throw RepositoryError.map(error)
         }

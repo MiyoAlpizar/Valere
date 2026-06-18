@@ -27,6 +27,7 @@ final class ModulesCoordinator: Coordinator {
         }
 
         viewController.title = "Módulos"
+        viewController.navigationItem.largeTitleDisplayMode = .never
         let tabBarItem = UITabBarItem(
             title: "Módulos",
             image: UIImage(systemName: ValereIcon.modules),
@@ -39,6 +40,42 @@ final class ModulesCoordinator: Coordinator {
 
     private func showModuleDetail(_ module: ValereModule) {
         let detailViewController = ModuleDetailViewController(module: module)
+        detailViewController.navigationItem.largeTitleDisplayMode = .never
+        detailViewController.onStartTapped = { [weak self] module in
+            self?.showModuleTasks(module)
+        }
+
         navigationController?.pushViewController(detailViewController, animated: true)
+    }
+
+    private func showModuleTasks(_ module: ValereModule) {
+        let repository = SupabaseModuleTasksRepository()
+        let useCase = FetchModuleTasksUseCase(repository: repository)
+        let viewModel = ModuleTasksViewModel(module: module, fetchModuleTasksUseCase: useCase)
+        let viewController = ModuleTasksViewController(module: module, viewModel: viewModel)
+        viewController.navigationItem.largeTitleDisplayMode = .never
+
+        viewController.onTaskSelected = { [weak self] task in
+            self?.showTaskDetail(task)
+        }
+
+        navigationController?.pushViewController(viewController, animated: true)
+    }
+
+    private func showTaskDetail(_ task: ModuleTask) {
+        let viewController = TaskDetailViewController(task: task)
+        viewController.navigationItem.largeTitleDisplayMode = .never
+
+        viewController.onCompleteTapped = { [weak self] task in
+            self?.showDailyReflection(task)
+        }
+
+        navigationController?.pushViewController(viewController, animated: true)
+    }
+
+    private func showDailyReflection(_ task: ModuleTask) {
+        let viewController = DailyReflectionViewController(task: task)
+        viewController.navigationItem.largeTitleDisplayMode = .never
+        navigationController?.pushViewController(viewController, animated: true)
     }
 }

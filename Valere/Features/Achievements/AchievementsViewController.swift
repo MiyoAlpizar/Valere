@@ -11,6 +11,11 @@ final class AchievementsViewController: BaseViewController {
     private let badges: [Badge]
     private let scrollView = UIScrollView()
     private let contentStack = UIStackView()
+    private let largeTitleLabel = ValereLargeTitleLabel(title: "Logros")
+    private lazy var inlineTitleCoordinator = ValereInlineTitleScrollCoordinator(
+        title: "Logros",
+        navigationItem: navigationItem
+    )
 
     init(badges: [Badge]) {
         self.badges = badges
@@ -25,6 +30,7 @@ final class AchievementsViewController: BaseViewController {
     override func setupHierarchy() {
         view.addSubview(scrollView)
         scrollView.addSubview(contentStack)
+        contentStack.addArrangedSubview(largeTitleLabel)
         badges.forEach { contentStack.addArrangedSubview(makeBadgeRow($0)) }
     }
 
@@ -46,6 +52,9 @@ final class AchievementsViewController: BaseViewController {
     }
 
     override func setupStyle() {
+        navigationItem.largeTitleDisplayMode = .never
+        scrollView.contentInsetAdjustmentBehavior = .automatic
+        inlineTitleCoordinator.attach(to: scrollView)
         contentStack.axis = .vertical
         contentStack.spacing = Theme.Spacing.md
     }
@@ -57,26 +66,31 @@ final class AchievementsViewController: BaseViewController {
         let textStack = UIStackView()
         let titleLabel = UILabel()
         let descriptionLabel = UILabel()
+        let statusBadge = GradientBadge(
+            text: badge.isUnlocked ? "Desbloqueado" : "Bloqueado",
+            gradient: AppGradientPalette.randomGradient(seed: badge.title)
+        )
 
-        imageView.tintColor = badge.isUnlocked ? Theme.Colors.primaryAccent : Theme.Colors.disabledText
+        imageView.tintColor = badge.isUnlocked ? .white : AppColors.tertiaryText
         imageView.contentMode = .scaleAspectFit
         imageView.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
-            imageView.widthAnchor.constraint(equalToConstant: 32),
-            imageView.heightAnchor.constraint(equalToConstant: 32)
+            imageView.widthAnchor.constraint(equalToConstant: 38),
+            imageView.heightAnchor.constraint(equalToConstant: 38)
         ])
 
         titleLabel.text = badge.title
-        titleLabel.font = Theme.Typography.bodySemibold
-        titleLabel.textColor = badge.isUnlocked ? Theme.Colors.primaryText : Theme.Colors.disabledText
+        titleLabel.font = AppTypography.headline
+        titleLabel.textColor = badge.isUnlocked ? AppColors.primaryText : AppColors.tertiaryText
 
         descriptionLabel.text = badge.description
-        descriptionLabel.font = Theme.Typography.body
-        descriptionLabel.textColor = Theme.Colors.secondaryText
+        descriptionLabel.font = AppTypography.subheadline
+        descriptionLabel.textColor = AppColors.secondaryText
         descriptionLabel.numberOfLines = 0
 
         textStack.axis = .vertical
         textStack.spacing = Theme.Spacing.xs
+        textStack.addArrangedSubview(statusBadge)
         textStack.addArrangedSubview(titleLabel)
         textStack.addArrangedSubview(descriptionLabel)
 
@@ -95,6 +109,7 @@ final class AchievementsViewController: BaseViewController {
             horizontalStack.bottomAnchor.constraint(equalTo: container.contentView.bottomAnchor)
         ])
 
+        container.alpha = badge.isUnlocked ? 1 : 0.62
         return container
     }
 }

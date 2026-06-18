@@ -20,9 +20,11 @@ struct ValereTests {
                 title: "Claridad",
                 subtitle: "Dirección y enfoque.",
                 description: "Define una accion concreta.",
+                videoUrl: nil,
                 orderIndex: 1,
                 isActive: true,
                 requiredLevel: 1,
+                minimumDays: 7,
                 createdAt: now,
                 updatedAt: now
             )
@@ -35,6 +37,7 @@ struct ValereTests {
         #expect(modules.first?.id == moduleID)
         #expect(modules.first?.title == "Claridad")
         #expect(modules.first?.requiredLevel == 1)
+        #expect(modules.first?.minimumDays == 7)
     }
 }
 

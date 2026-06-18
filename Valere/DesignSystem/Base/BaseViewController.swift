@@ -26,9 +26,6 @@ class BaseViewController: UIViewController {
     func bindViewModel() {}
 
     private func configureBaseAppearance() {
-        overrideUserInterfaceStyle = .dark
-        view.backgroundColor = Theme.Colors.backgroundPrimary
-        navigationController?.navigationBar.prefersLargeTitles = true
-        navigationItem.largeTitleDisplayMode = .automatic
+        AppTheme.applyDarkMode(to: self)
     }
 }

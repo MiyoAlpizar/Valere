@@ -13,9 +13,14 @@ struct ModuleTask: Identifiable {
     let day: Int
     let title: String
     let description: String
+    let objective: String?
+    let howToComplete: String?
+    let examples: String?
     let xpReward: Int
     let orderIndex: Int
     let isRequired: Bool
+    let minimumFeedbackCharacters: Int
+    let isActive: Bool
     let createdAt: Date
     let updatedAt: Date
 }
