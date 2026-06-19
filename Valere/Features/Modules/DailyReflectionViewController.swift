@@ -16,6 +16,7 @@ final class DailyReflectionViewController: BaseViewController {
     private let saveAnswersUseCase: SaveTaskReflectionAnswersUseCase
     private let completeTaskUseCase: CompleteTaskUseCase
 
+    private let ambientBackgroundView = MissionAmbientBackgroundView()
     private let scrollView = UIScrollView()
     private let contentStack = UIStackView()
     private let loadingView = ValereLoadingView()
@@ -52,6 +53,7 @@ final class DailyReflectionViewController: BaseViewController {
     }
 
     override func setupHierarchy() {
+        view.addSubview(ambientBackgroundView)
         view.addSubview(scrollView)
         scrollView.addSubview(contentStack)
         view.addSubview(loadingView)
@@ -60,12 +62,18 @@ final class DailyReflectionViewController: BaseViewController {
     }
 
     override func setupLayout() {
+        ambientBackgroundView.translatesAutoresizingMaskIntoConstraints = false
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         contentStack.translatesAutoresizingMaskIntoConstraints = false
         loadingView.translatesAutoresizingMaskIntoConstraints = false
         footerContainer.translatesAutoresizingMaskIntoConstraints = false
 
         NSLayoutConstraint.activate([
+            ambientBackgroundView.topAnchor.constraint(equalTo: view.topAnchor),
+            ambientBackgroundView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            ambientBackgroundView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            ambientBackgroundView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+
             scrollView.topAnchor.constraint(equalTo: view.topAnchor),
             scrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
@@ -108,6 +116,7 @@ final class DailyReflectionViewController: BaseViewController {
         footerContainer.layer.borderColor = UIColor.white.withAlphaComponent(0.12).cgColor
 
         completeButton.isEnabled = false
+        ambientBackgroundView.startAnimating()
 
         let tapGesture = UITapGestureRecognizer(target: self, action: #selector(dismissKeyboard))
         tapGesture.cancelsTouchesInView = false
@@ -191,37 +200,50 @@ final class DailyReflectionViewController: BaseViewController {
     }
 
     private func makeReflectionCard(for questions: [TaskReflectionQuestion]) -> UIView {
-        let card = UIView()
+        let accent = UIColor(hex: 0xFFD60A)
+        let card = ReflectionPremiumCardView(accent: accent)
         let blurView = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterialDark))
         let stack = UIStackView()
+        let iconView = UIImageView(image: UIImage(systemName: "square.and.pencil"))
         let eyebrowLabel = ValereCaptionLabel()
         let titleLabel = ValereTitleLabel()
         let bodyLabel = ValereBodyLabel()
-        let gradient = AppGradientPalette.randomGradient(seed: "registro-diario-\(task.id)")
-
-        card.backgroundColor = UIColor.white.withAlphaComponent(0.04)
-        card.layer.cornerRadius = 28
-        card.layer.cornerCurve = .continuous
-        card.layer.borderWidth = 1
-        card.layer.borderColor = UIColor.white.withAlphaComponent(0.14).cgColor
-        card.clipsToBounds = true
 
         eyebrowLabel.text = "Registro diario"
-        eyebrowLabel.textColor = gradient.colors.first
+        eyebrowLabel.textColor = accent
         eyebrowLabel.font = AppTypography.captionSemibold
+        eyebrowLabel.adjustsFontForContentSizeCategory = true
+
+        iconView.tintColor = accent
+        iconView.contentMode = .scaleAspectFit
+        iconView.backgroundColor = accent.withAlphaComponent(0.13)
+        iconView.layer.cornerRadius = 30
+        iconView.layer.cornerCurve = .continuous
+        iconView.layer.shadowColor = accent.cgColor
+        iconView.layer.shadowOpacity = 0.28
+        iconView.layer.shadowRadius = 16
+        iconView.layer.shadowOffset = .zero
+        iconView.translatesAutoresizingMaskIntoConstraints = false
 
         titleLabel.text = "Antes de completar"
-        titleLabel.font = AppTypography.title2
+        titleLabel.font = UIFont.systemFont(ofSize: 26, weight: .bold)
         titleLabel.textColor = AppColors.primaryText
         titleLabel.numberOfLines = 0
+        titleLabel.adjustsFontForContentSizeCategory = true
 
-        bodyLabel.text = "Cierra la misión con una reflexión breve. No tiene que ser perfecta, sólo honesta."
+        bodyLabel.attributedText = lineSpacedText("Cierra la misión con una reflexión breve. No tiene que ser perfecta, sólo honesta.")
         bodyLabel.font = AppTypography.body
         bodyLabel.textColor = AppColors.secondaryText
         bodyLabel.numberOfLines = 0
+        bodyLabel.adjustsFontForContentSizeCategory = true
+
+        blurView.layer.cornerRadius = 28
+        blurView.layer.cornerCurve = .continuous
+        blurView.clipsToBounds = true
 
         stack.axis = .vertical
-        stack.spacing = Theme.Spacing.md
+        stack.spacing = Theme.Spacing.lg
+        stack.addArrangedSubview(iconView)
         stack.addArrangedSubview(eyebrowLabel)
         stack.addArrangedSubview(titleLabel)
         stack.addArrangedSubview(bodyLabel)
@@ -255,18 +277,34 @@ final class DailyReflectionViewController: BaseViewController {
         stack.translatesAutoresizingMaskIntoConstraints = false
 
         NSLayoutConstraint.activate([
+            iconView.widthAnchor.constraint(equalToConstant: 60),
+            iconView.heightAnchor.constraint(equalToConstant: 60),
+
             blurView.topAnchor.constraint(equalTo: card.topAnchor),
             blurView.leadingAnchor.constraint(equalTo: card.leadingAnchor),
             blurView.trailingAnchor.constraint(equalTo: card.trailingAnchor),
             blurView.bottomAnchor.constraint(equalTo: card.bottomAnchor),
 
-            stack.topAnchor.constraint(equalTo: card.topAnchor, constant: Theme.Spacing.lg),
+            stack.topAnchor.constraint(equalTo: card.topAnchor, constant: 30),
             stack.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: Theme.Spacing.lg),
             stack.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -Theme.Spacing.lg),
-            stack.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -Theme.Spacing.lg)
+            stack.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -30)
         ])
 
         return card
+    }
+
+    private func lineSpacedText(_ text: String) -> NSAttributedString {
+        let paragraphStyle = NSMutableParagraphStyle()
+        paragraphStyle.lineSpacing = 4
+        return NSAttributedString(
+            string: text,
+            attributes: [
+                .font: AppTypography.body,
+                .foregroundColor: AppColors.secondaryText,
+                .paragraphStyle: paragraphStyle
+            ]
+        )
     }
 
     private func makeInlineEmptyState(title: String, symbolName: String) -> UIView {
@@ -343,7 +381,7 @@ final class DailyReflectionViewController: BaseViewController {
         isSubmitting = true
         completeButton.isEnabled = false
         completeButton.title = "Guardando..."
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
 
         let answerDTOs = makeAnswerDTOs()
 
@@ -354,6 +392,7 @@ final class DailyReflectionViewController: BaseViewController {
                 try await saveAnswersUseCase.execute(answerDTOs)
                 try await completeTaskUseCase.execute(userID: userID, taskID: task.id)
                 await MainActor.run {
+                    UINotificationFeedbackGenerator().notificationOccurred(.success)
                     self.onCompleted?()
                 }
             } catch {
@@ -386,6 +425,52 @@ final class DailyReflectionViewController: BaseViewController {
     }
 }
 
+private final class ReflectionPremiumCardView: UIView {
+    private let gradientLayer = CAGradientLayer()
+    private let accent: UIColor
+
+    init(accent: UIColor) {
+        self.accent = accent
+        super.init(frame: .zero)
+        configure()
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        gradientLayer.frame = bounds
+        gradientLayer.cornerRadius = 28
+    }
+
+    private func configure() {
+        backgroundColor = UIColor.white.withAlphaComponent(0.04)
+        layer.cornerRadius = 28
+        layer.cornerCurve = .continuous
+        layer.borderWidth = 1
+        layer.borderColor = accent.withAlphaComponent(0.26).cgColor
+        layer.shadowColor = accent.cgColor
+        layer.shadowOpacity = 0.14
+        layer.shadowRadius = 24
+        layer.shadowOffset = CGSize(width: 0, height: 14)
+        clipsToBounds = false
+
+        gradientLayer.colors = [
+            accent.withAlphaComponent(0.18).cgColor,
+            UIColor.white.withAlphaComponent(0.035).cgColor,
+            UIColor(hex: 0xFF9F0A).withAlphaComponent(0.08).cgColor
+        ]
+        gradientLayer.locations = [0, 0.52, 1]
+        gradientLayer.startPoint = CGPoint(x: 0, y: 0)
+        gradientLayer.endPoint = CGPoint(x: 1, y: 1)
+        gradientLayer.masksToBounds = true
+        layer.insertSublayer(gradientLayer, at: 0)
+    }
+}
+
 private final class ReflectionQuestionView: UIView {
     var onChange: ((UUID, ReflectionAnswerValue?) -> Void)?
 
@@ -411,9 +496,16 @@ private final class ReflectionQuestionView: UIView {
     private func configure() {
         let stack = UIStackView()
         let label = ValereCaptionLabel()
+        let accent = UIColor(hex: 0xFFD60A)
+
+        backgroundColor = UIColor.white.withAlphaComponent(0.055)
+        layer.cornerRadius = 20
+        layer.cornerCurve = .continuous
+        layer.borderWidth = 1
+        layer.borderColor = UIColor.white.withAlphaComponent(0.12).cgColor
 
         label.attributedText = questionTitle()
-        label.textColor = AppColors.secondaryText
+        label.textColor = AppColors.primaryText
         label.font = AppTypography.captionSemibold
         label.numberOfLines = 0
 
@@ -425,14 +517,14 @@ private final class ReflectionQuestionView: UIView {
         self.questionInputView = input
 
         stack.axis = .vertical
-        stack.spacing = Theme.Spacing.xs
+        stack.spacing = Theme.Spacing.sm
         stack.addArrangedSubview(label)
         stack.addArrangedSubview(input)
 
         if let helperText = question.helperText?.trimmingCharacters(in: .whitespacesAndNewlines), !helperText.isEmpty {
             let helperLabel = ValereCaptionLabel()
             helperLabel.text = helperText
-            helperLabel.textColor = AppColors.tertiaryText
+            helperLabel.textColor = accent.withAlphaComponent(0.78)
             helperLabel.numberOfLines = 0
             stack.addArrangedSubview(helperLabel)
         }
@@ -441,10 +533,10 @@ private final class ReflectionQuestionView: UIView {
         stack.translatesAutoresizingMaskIntoConstraints = false
 
         NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: topAnchor),
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor),
-            stack.bottomAnchor.constraint(equalTo: bottomAnchor)
+            stack.topAnchor.constraint(equalTo: topAnchor, constant: Theme.Spacing.md),
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Theme.Spacing.md),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Theme.Spacing.md),
+            stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Theme.Spacing.md)
         ])
     }
 
@@ -453,7 +545,7 @@ private final class ReflectionQuestionView: UIView {
             string: question.question,
             attributes: [
                 .font: AppTypography.captionSemibold,
-                .foregroundColor: AppColors.secondaryText
+                .foregroundColor: AppColors.primaryText
             ]
         )
 
@@ -529,9 +621,20 @@ private class ReflectionTextInput: ReflectionQuestionInput, UITextFieldDelegate 
     private func configure() {
         configureBaseTextField(textField)
         textField.placeholder = question.placeholder
+        applyStyledPlaceholder(to: textField)
         textField.keyboardType = .default
         textField.addTarget(self, action: #selector(valueDidChange), for: .editingChanged)
+        textField.addTarget(self, action: #selector(didBeginEditing), for: .editingDidBegin)
+        textField.addTarget(self, action: #selector(didEndEditing), for: .editingDidEnd)
         addPinnedSubview(textField)
+    }
+
+    @objc private func didBeginEditing() {
+        updateInputFocus(textField, focused: true)
+    }
+
+    @objc private func didEndEditing() {
+        updateInputFocus(textField, focused: false)
     }
 
     @objc private func valueDidChange() {
@@ -567,9 +670,20 @@ private final class ReflectionNumberInput: ReflectionQuestionInput {
     private func configureNumber() {
         configureBaseTextField(numberField)
         numberField.placeholder = numberQuestion.placeholder
+        applyStyledPlaceholder(to: numberField)
         numberField.keyboardType = .numberPad
         numberField.addTarget(self, action: #selector(numberDidChange), for: .editingChanged)
+        numberField.addTarget(self, action: #selector(didBeginEditing), for: .editingDidBegin)
+        numberField.addTarget(self, action: #selector(didEndEditing), for: .editingDidEnd)
         addPinnedSubview(numberField)
+    }
+
+    @objc private func didBeginEditing() {
+        updateInputFocus(numberField, focused: true)
+    }
+
+    @objc private func didEndEditing() {
+        updateInputFocus(numberField, focused: false)
     }
 
     @objc private func numberDidChange() {
@@ -620,8 +734,16 @@ private final class ReflectionTextArea: ReflectionQuestionInput, UITextViewDeleg
         textView.layer.borderWidth = 1
         textView.layer.borderColor = AppColors.separator.cgColor
         textView.textContainerInset = UIEdgeInsets(top: 14, left: 12, bottom: 14, right: 12)
-        textView.heightAnchor.constraint(equalToConstant: 116).isActive = true
+        textView.heightAnchor.constraint(greaterThanOrEqualToConstant: 136).isActive = true
         addPinnedSubview(textView)
+    }
+
+    func textViewDidBeginEditing(_ textView: UITextView) {
+        updateInputFocus(textView, focused: true)
+    }
+
+    func textViewDidEndEditing(_ textView: UITextView) {
+        updateInputFocus(textView, focused: false)
     }
 
     func textViewDidChange(_ textView: UITextView) {
@@ -674,6 +796,7 @@ private final class ReflectionBooleanInput: ReflectionQuestionInput {
     }
 
     private func setValue(_ nextValue: Bool) {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
         value = nextValue
         updateButton(yesButton, selected: nextValue)
         updateButton(noButton, selected: !nextValue)
@@ -722,6 +845,7 @@ private final class ReflectionSingleChoiceInput: ReflectionQuestionInput {
     }
 
     @objc private func didTapOption(_ sender: UIButton) {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
         selectedOption = sender.title(for: .normal)
         buttons.forEach { button in
             updateButton(button, selected: button == sender)
@@ -774,6 +898,7 @@ private final class ReflectionMultipleChoiceInput: ReflectionQuestionInput {
     }
 
     @objc private func didTapOption(_ sender: UIButton) {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
         guard let option = sender.title(for: .normal) else { return }
 
         if selectedOptions.contains(option) {
@@ -856,17 +981,35 @@ private final class PlaceholderTextView: UITextView {
 
 private func configureBaseTextField(_ textField: UITextField) {
     textField.textColor = AppColors.primaryText
-    textField.tintColor = .white
+    textField.tintColor = UIColor(hex: 0xFFD60A)
     textField.font = AppTypography.body
     textField.keyboardAppearance = .dark
-    textField.backgroundColor = UIColor.white.withAlphaComponent(0.08)
+    textField.backgroundColor = UIColor.white.withAlphaComponent(0.075)
     textField.layer.cornerRadius = 18
     textField.layer.cornerCurve = .continuous
     textField.layer.borderWidth = 1
-    textField.layer.borderColor = AppColors.separator.cgColor
+    textField.layer.borderColor = UIColor.white.withAlphaComponent(0.14).cgColor
     textField.leftView = UIView(frame: CGRect(x: 0, y: 0, width: Theme.Spacing.md, height: 1))
     textField.leftViewMode = .always
     textField.heightAnchor.constraint(equalToConstant: 52).isActive = true
+}
+
+private func applyStyledPlaceholder(to textField: UITextField) {
+    textField.attributedPlaceholder = NSAttributedString(
+        string: textField.placeholder ?? "",
+        attributes: [.foregroundColor: AppColors.tertiaryText]
+    )
+}
+
+private func updateInputFocus(_ view: UIView, focused: Bool) {
+    UIView.animate(withDuration: Theme.Animation.short) {
+        view.layer.borderColor = focused
+            ? UIColor(hex: 0xFFD60A).withAlphaComponent(0.74).cgColor
+            : UIColor.white.withAlphaComponent(0.14).cgColor
+        view.backgroundColor = focused
+            ? UIColor.white.withAlphaComponent(0.11)
+            : UIColor.white.withAlphaComponent(0.075)
+    }
 }
 
 private func configureChoiceButton(_ button: UIButton, title: String) {
@@ -875,23 +1018,24 @@ private func configureChoiceButton(_ button: UIButton, title: String) {
     button.titleLabel?.numberOfLines = 0
     button.titleLabel?.textAlignment = .center
     button.tintColor = AppColors.primaryText
-    button.backgroundColor = UIColor.white.withAlphaComponent(0.08)
+    button.backgroundColor = UIColor.white.withAlphaComponent(0.075)
     button.layer.cornerRadius = 18
     button.layer.cornerCurve = .continuous
     button.layer.borderWidth = 1
-    button.layer.borderColor = AppColors.separator.cgColor
+    button.layer.borderColor = UIColor.white.withAlphaComponent(0.14).cgColor
     button.contentEdgeInsets = UIEdgeInsets(top: 12, left: 14, bottom: 12, right: 14)
     button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
 }
 
 private func updateButton(_ button: UIButton, selected: Bool) {
+    let accent = UIColor(hex: 0xFFD60A)
     button.backgroundColor = selected
-        ? AppGradientPalette.randomGradient(seed: button.title(for: .normal) ?? "").colors.first
-        : UIColor.white.withAlphaComponent(0.08)
-    button.tintColor = selected ? .white : AppColors.primaryText
+        ? accent.withAlphaComponent(0.18)
+        : UIColor.white.withAlphaComponent(0.075)
+    button.tintColor = selected ? accent : AppColors.primaryText
     button.layer.borderColor = selected
-        ? UIColor.white.withAlphaComponent(0.24).cgColor
-        : AppColors.separator.cgColor
+        ? accent.withAlphaComponent(0.55).cgColor
+        : UIColor.white.withAlphaComponent(0.14).cgColor
 }
 
 private func makeMissingOptionsLabel() -> UIView {

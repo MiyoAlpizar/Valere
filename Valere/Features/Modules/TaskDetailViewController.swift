@@ -11,6 +11,7 @@ final class TaskDetailViewController: BaseViewController {
     var onCompleteTapped: ((ModuleTask) -> Void)?
 
     private let task: ModuleTask
+    private let ambientBackgroundView = MissionAmbientBackgroundView()
     private let scrollView = UIScrollView()
     private let contentStack = UIStackView()
     private let ctaContainer = UIView()
@@ -58,16 +59,22 @@ final class TaskDetailViewController: BaseViewController {
     ]
 
     private var examplesBody: String {
-        normalizedText(task.examples) ?? "No hay ejemplos definidos para esta misión."
+        let examples = parsedExampleChips
+        if !examples.isEmpty {
+            return examples.joined(separator: "\n")
+        }
+
+        return normalizedText(task.examples) ?? "No hay ejemplos definidos para esta misión."
     }
 
     private var parsedExampleChips: [String] {
-        let rawExamples = normalizedText(task.examples)?
-            .components(separatedBy: CharacterSet(charactersIn: "\n,;"))
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
+        guard let examples = normalizedText(task.examples) else {
+            return []
+        }
 
-        guard let rawExamples, rawExamples.count > 1 else {
+        let rawExamples = parsedListItems(from: examples)
+
+        guard rawExamples.count > 1 else {
             return []
         }
 
@@ -85,6 +92,7 @@ final class TaskDetailViewController: BaseViewController {
     }
 
     override func setupHierarchy() {
+        view.addSubview(ambientBackgroundView)
         view.addSubview(scrollView)
         scrollView.addSubview(contentStack)
         view.addSubview(ctaContainer)
@@ -97,6 +105,7 @@ final class TaskDetailViewController: BaseViewController {
     }
 
     override func setupLayout() {
+        ambientBackgroundView.translatesAutoresizingMaskIntoConstraints = false
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         contentStack.translatesAutoresizingMaskIntoConstraints = false
         ctaContainer.translatesAutoresizingMaskIntoConstraints = false
@@ -104,12 +113,17 @@ final class TaskDetailViewController: BaseViewController {
         ctaStack.translatesAutoresizingMaskIntoConstraints = false
 
         NSLayoutConstraint.activate([
-            scrollView.topAnchor.constraint(equalTo: view.topAnchor),
+            ambientBackgroundView.topAnchor.constraint(equalTo: view.topAnchor),
+            ambientBackgroundView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            ambientBackgroundView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            ambientBackgroundView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+
+            scrollView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
             scrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             scrollView.bottomAnchor.constraint(equalTo: ctaContainer.topAnchor),
 
-            contentStack.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor, constant: Theme.Spacing.lg),
+            contentStack.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor, constant: Theme.Spacing.md),
             contentStack.leadingAnchor.constraint(equalTo: scrollView.frameLayoutGuide.leadingAnchor, constant: Theme.Spacing.lg),
             contentStack.trailingAnchor.constraint(equalTo: scrollView.frameLayoutGuide.trailingAnchor, constant: -Theme.Spacing.lg),
             contentStack.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor, constant: -Theme.Spacing.xl),
@@ -143,7 +157,7 @@ final class TaskDetailViewController: BaseViewController {
         )
 
         view.backgroundColor = AppColors.background
-        scrollView.contentInsetAdjustmentBehavior = .automatic
+        scrollView.contentInsetAdjustmentBehavior = .never
         scrollView.showsVerticalScrollIndicator = false
 
         contentStack.axis = .vertical
@@ -171,6 +185,7 @@ final class TaskDetailViewController: BaseViewController {
         secondaryButton.layer.borderWidth = 1
         secondaryButton.layer.borderColor = UIColor.white.withAlphaComponent(0.14).cgColor
         secondaryButton.isHidden = true
+        ambientBackgroundView.startAnimating()
 
         renderCurrentStep(animated: false)
     }
@@ -220,22 +235,46 @@ final class TaskDetailViewController: BaseViewController {
     }
 
     private func completeTask() {
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
         onCompleteTapped?(task)
     }
 
     private func normalizedText(_ text: String?) -> String? {
         let normalized = text?
+            .replacingOccurrences(of: "\\\\r\\\\n", with: "\n")
+            .replacingOccurrences(of: "\\\\n", with: "\n")
+            .replacingOccurrences(of: "\\\\r", with: "\n")
             .replacingOccurrences(of: "\\r\\n", with: "\n")
             .replacingOccurrences(of: "\\n", with: "\n")
             .replacingOccurrences(of: "\\r", with: "\n")
+            .replacingOccurrences(of: "//r//n", with: "\n")
+            .replacingOccurrences(of: "//n", with: "\n")
+            .replacingOccurrences(of: "//r", with: "\n")
+            .replacingOccurrences(of: "/r/n", with: "\n")
+            .replacingOccurrences(of: "/n", with: "\n")
+            .replacingOccurrences(of: "/r", with: "\n")
             .replacingOccurrences(of: "\\t", with: "\t")
+            .replacingOccurrences(of: "/t", with: "\t")
         let trimmed = normalized?.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed?.isEmpty == false ? trimmed : nil
     }
 
+    private func parsedListItems(from text: String) -> [String] {
+        let separators = CharacterSet.newlines.union(CharacterSet(charactersIn: ",;•"))
+        return text
+            .components(separatedBy: separators)
+            .map { item in
+                item
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                    .trimmingCharacters(in: CharacterSet(charactersIn: "-–—"))
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            .filter { !$0.isEmpty }
+    }
+
     @objc private func didTapPrimaryButton() {
         guard currentStepIndex == steps.count - 1 else {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
             currentStepIndex += 1
             renderCurrentStep(animated: true)
             return
@@ -245,6 +284,7 @@ final class TaskDetailViewController: BaseViewController {
 
     @objc private func didTapSecondaryButton() {
         guard currentStepIndex > 0 else { return }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
         currentStepIndex -= 1
         renderCurrentStep(animated: true)
     }

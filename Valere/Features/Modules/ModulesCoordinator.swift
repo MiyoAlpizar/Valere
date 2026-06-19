@@ -65,6 +65,21 @@ final class ModulesCoordinator: Coordinator {
     }
 
     private func showTaskDetail(_ task: ModuleTask) {
+        Task { [weak self] in
+            let detailedTask: ModuleTask
+            do {
+                detailedTask = try await SupabaseModulesRepository().fetchTask(id: task.id)
+            } catch {
+                detailedTask = task
+            }
+
+            await MainActor.run {
+                self?.pushTaskDetail(detailedTask)
+            }
+        }
+    }
+
+    private func pushTaskDetail(_ task: ModuleTask) {
         let viewController = TaskDetailViewController(task: task)
         viewController.navigationItem.largeTitleDisplayMode = .never
 
