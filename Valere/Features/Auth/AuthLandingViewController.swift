@@ -11,6 +11,11 @@ final class AuthLandingViewController: BaseViewController {
     var onCreateAccount: (() -> Void)?
     var onLogin: (() -> Void)?
     var onContinueAsGuest: (() -> Void)?
+    var showsGuestButton = true {
+        didSet {
+            guestButton.isHidden = !showsGuestButton
+        }
+    }
 
     private let viewModel: AuthLandingViewModel
     private let backgroundView = AuthBackgroundView()
@@ -127,6 +132,7 @@ final class AuthLandingViewController: BaseViewController {
 
         contentStack.setCustomSpacing(Theme.Spacing.lg, after: heroIconView)
         contentStack.setCustomSpacing(Theme.Spacing.xl, after: benefitsCard)
+        guestButton.isHidden = !showsGuestButton
     }
 
     override func bindViewModel() {

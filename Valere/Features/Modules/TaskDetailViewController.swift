@@ -7,10 +7,17 @@
 
 import UIKit
 
+enum TaskDetailMode {
+    case completion
+    case summary
+}
+
 final class TaskDetailViewController: BaseViewController {
     var onCompleteTapped: ((ModuleTask) -> Void)?
+    var onSummaryTapped: ((ModuleTask) -> Void)?
 
     private let task: ModuleTask
+    private let mode: TaskDetailMode
     private let ambientBackgroundView = MissionAmbientBackgroundView()
     private let scrollView = UIScrollView()
     private let contentStack = UIStackView()
@@ -81,8 +88,9 @@ final class TaskDetailViewController: BaseViewController {
         return rawExamples
     }
 
-    init(task: ModuleTask) {
+    init(task: ModuleTask, mode: TaskDetailMode = .completion) {
         self.task = task
+        self.mode = mode
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -149,12 +157,14 @@ final class TaskDetailViewController: BaseViewController {
     override func setupStyle() {
         title = "Misión"
         navigationItem.largeTitleDisplayMode = .never
-        navigationItem.rightBarButtonItem = UIBarButtonItem(
-            image: UIImage(systemName: "checkmark.circle"),
-            style: .plain,
-            target: self,
-            action: #selector(didTapQuickComplete)
-        )
+        if mode == .completion {
+            navigationItem.rightBarButtonItem = UIBarButtonItem(
+                image: UIImage(systemName: "checkmark.circle"),
+                style: .plain,
+                target: self,
+                action: #selector(didTapQuickComplete)
+            )
+        }
 
         view.backgroundColor = AppColors.background
         scrollView.contentInsetAdjustmentBehavior = .never
@@ -205,7 +215,8 @@ final class TaskDetailViewController: BaseViewController {
         navigationItem.rightBarButtonItem?.isHidden = currentStepIndex != 0
         secondaryButton.isHidden = currentStepIndex == 0
         primaryButton.isEnabled = true
-        primaryButton.setTitle(currentStepIndex == steps.count - 1 ? "Marcar como completada" : "Continuar", for: .normal)
+        let finalTitle = mode == .summary ? "Ver respuestas" : "Marcar como completada"
+        primaryButton.setTitle(currentStepIndex == steps.count - 1 ? finalTitle : "Continuar", for: .normal)
         // The scrolled-to-top resting position is y = -adjustedContentInset.top (which
         // accounts for the nav bar + safe area), not y = 0. Using .zero scrolls past that
         // inset, hiding exactly the inset's worth of content (the progress bar row) above
@@ -279,7 +290,12 @@ final class TaskDetailViewController: BaseViewController {
             renderCurrentStep(animated: true)
             return
         }
-        completeTask()
+        if mode == .summary {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            onSummaryTapped?(task)
+        } else {
+            completeTask()
+        }
     }
 
     @objc private func didTapSecondaryButton() {

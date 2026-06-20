@@ -84,7 +84,7 @@ struct CompleteTaskUseCase {
             completedTask: task,
             completedAt: completedAt
         )
-        try await unlockFirstStepBadgeIfNeeded(userID: userID)
+        try? await unlockFirstStepBadgeIfNeeded(userID: userID)
     }
 
     private func resolveLevelNumber(forXP xp: Int) async throws -> Int {

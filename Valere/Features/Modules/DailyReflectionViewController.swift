@@ -7,12 +7,19 @@
 
 import UIKit
 
+enum DailyReflectionMode {
+    case completion
+    case summary
+}
+
 final class DailyReflectionViewController: BaseViewController {
     var onCompleted: (() -> Void)?
 
     private let task: ModuleTask
     private let userID: UUID
+    private let mode: DailyReflectionMode
     private let fetchQuestionsUseCase: FetchTaskReflectionQuestionsUseCase
+    private let fetchAnswersUseCase: FetchTaskReflectionAnswersUseCase?
     private let saveAnswersUseCase: SaveTaskReflectionAnswersUseCase
     private let completeTaskUseCase: CompleteTaskUseCase
 
@@ -30,18 +37,23 @@ final class DailyReflectionViewController: BaseViewController {
     private var questionViews: [ReflectionQuestionView] = []
     private var responses: [UUID: ReflectionAnswerValue] = [:]
     private var questions: [TaskReflectionQuestion] = []
+    private var savedAnswersByQuestionID: [UUID: ReflectionAnswerValue] = [:]
     private var isSubmitting = false
 
     init(
         task: ModuleTask,
         userID: UUID,
+        mode: DailyReflectionMode = .completion,
         fetchQuestionsUseCase: FetchTaskReflectionQuestionsUseCase,
+        fetchAnswersUseCase: FetchTaskReflectionAnswersUseCase? = nil,
         saveAnswersUseCase: SaveTaskReflectionAnswersUseCase,
         completeTaskUseCase: CompleteTaskUseCase
     ) {
         self.task = task
         self.userID = userID
+        self.mode = mode
         self.fetchQuestionsUseCase = fetchQuestionsUseCase
+        self.fetchAnswersUseCase = fetchAnswersUseCase
         self.saveAnswersUseCase = saveAnswersUseCase
         self.completeTaskUseCase = completeTaskUseCase
         super.init(nibName: nil, bundle: nil)
@@ -74,7 +86,7 @@ final class DailyReflectionViewController: BaseViewController {
             ambientBackgroundView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             ambientBackgroundView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
 
-            scrollView.topAnchor.constraint(equalTo: view.topAnchor),
+            scrollView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
             scrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             scrollView.bottomAnchor.constraint(equalTo: footerContainer.topAnchor),
@@ -99,7 +111,7 @@ final class DailyReflectionViewController: BaseViewController {
     }
 
     override func setupStyle() {
-        title = "Reflexión"
+        title = mode == .summary ? "Resumen" : "Reflexión"
         navigationItem.largeTitleDisplayMode = .never
         view.backgroundColor = AppColors.background
 
@@ -115,7 +127,10 @@ final class DailyReflectionViewController: BaseViewController {
         footerContainer.layer.borderWidth = 1
         footerContainer.layer.borderColor = UIColor.white.withAlphaComponent(0.12).cgColor
 
-        completeButton.isEnabled = false
+        completeButton.isEnabled = mode == .summary
+        if mode == .summary {
+            completeButton.title = "Cerrar"
+        }
         ambientBackgroundView.startAnimating()
 
         let tapGesture = UITapGestureRecognizer(target: self, action: #selector(dismissKeyboard))
@@ -141,8 +156,19 @@ final class DailyReflectionViewController: BaseViewController {
 
             do {
                 let questions = try await fetchQuestionsUseCase.execute(task: task)
+                let answers: [UserTaskReflectionAnswerDTO]
+                if mode == .summary, let fetchAnswersUseCase {
+                    answers = try await fetchAnswersUseCase.execute(
+                        userID: userID,
+                        moduleID: task.moduleID,
+                        taskID: task.id
+                    )
+                } else {
+                    answers = []
+                }
+
                 await MainActor.run {
-                    self.render(questions)
+                    self.render(questions, answers: answers)
                 }
             } catch {
                 await MainActor.run {
@@ -161,17 +187,20 @@ final class DailyReflectionViewController: BaseViewController {
 
         scrollView.isHidden = isLoading
         footerContainer.isHidden = isLoading
-        completeButton.isEnabled = false
+        completeButton.isEnabled = mode == .summary ? !isLoading : false
     }
 
-    private func render(_ questions: [TaskReflectionQuestion]) {
+    private func render(_ questions: [TaskReflectionQuestion], answers: [UserTaskReflectionAnswerDTO]) {
         setLoading(false)
         clearContent()
         responses.removeAll()
         self.questions = questions
+        savedAnswersByQuestionID = Dictionary(uniqueKeysWithValues: answers.map { ($0.questionId, $0.answer) })
 
         contentStack.addArrangedSubview(makeReflectionCard(for: questions))
-        validateInputs()
+        if mode == .completion {
+            validateInputs()
+        }
         scrollView.setContentOffset(.zero, animated: false)
     }
 
@@ -209,7 +238,7 @@ final class DailyReflectionViewController: BaseViewController {
         let titleLabel = ValereTitleLabel()
         let bodyLabel = ValereBodyLabel()
 
-        eyebrowLabel.text = "Registro diario"
+        eyebrowLabel.text = mode == .summary ? "Resumen enviado" : "Registro diario"
         eyebrowLabel.textColor = accent
         eyebrowLabel.font = AppTypography.captionSemibold
         eyebrowLabel.adjustsFontForContentSizeCategory = true
@@ -225,13 +254,17 @@ final class DailyReflectionViewController: BaseViewController {
         iconView.layer.shadowOffset = .zero
         iconView.translatesAutoresizingMaskIntoConstraints = false
 
-        titleLabel.text = "Antes de completar"
+        titleLabel.text = mode == .summary ? task.title : "Antes de completar"
         titleLabel.font = UIFont.systemFont(ofSize: 26, weight: .bold)
         titleLabel.textColor = AppColors.primaryText
         titleLabel.numberOfLines = 0
         titleLabel.adjustsFontForContentSizeCategory = true
 
-        bodyLabel.attributedText = lineSpacedText("Cierra la misión con una reflexión breve. No tiene que ser perfecta, sólo honesta.")
+        bodyLabel.attributedText = lineSpacedText(
+            mode == .summary
+            ? "Estas son las respuestas que guardaste al completar esta misión."
+            : "Cierra la misión con una reflexión breve. No tiene que ser perfecta, sólo honesta."
+        )
         bodyLabel.font = AppTypography.body
         bodyLabel.textColor = AppColors.secondaryText
         bodyLabel.numberOfLines = 0
@@ -257,17 +290,25 @@ final class DailyReflectionViewController: BaseViewController {
             )
         } else {
             questions.forEach { question in
-                let questionView = ReflectionQuestionView(question: question)
-                questionView.onChange = { [weak self] questionID, value in
-                    if let value {
-                        self?.responses[questionID] = value
-                    } else {
-                        self?.responses.removeValue(forKey: questionID)
+                if mode == .summary {
+                    let answerView = ReflectionAnswerSummaryView(
+                        question: question.question,
+                        answer: savedAnswersByQuestionID[question.id]
+                    )
+                    stack.addArrangedSubview(answerView)
+                } else {
+                    let questionView = ReflectionQuestionView(question: question)
+                    questionView.onChange = { [weak self] questionID, value in
+                        if let value {
+                            self?.responses[questionID] = value
+                        } else {
+                            self?.responses.removeValue(forKey: questionID)
+                        }
+                        self?.validateInputs()
                     }
-                    self?.validateInputs()
+                    questionViews.append(questionView)
+                    stack.addArrangedSubview(questionView)
                 }
-                questionViews.append(questionView)
-                stack.addArrangedSubview(questionView)
             }
         }
 
@@ -375,7 +416,12 @@ final class DailyReflectionViewController: BaseViewController {
     }
 
     @objc private func didTapComplete() {
-        guard !isSubmitting, questionViews.allSatisfy(\.isValid) else { return }
+        if mode == .summary {
+            navigationController?.popViewController(animated: true)
+            return
+        }
+
+        guard mode == .completion, !isSubmitting, questionViews.allSatisfy(\.isValid) else { return }
 
         dismissKeyboard()
         isSubmitting = true
@@ -422,6 +468,73 @@ final class DailyReflectionViewController: BaseViewController {
         )
         alert.addAction(UIAlertAction(title: "Entendido", style: .default))
         present(alert, animated: true)
+    }
+}
+
+private final class ReflectionAnswerSummaryView: UIView {
+    init(question: String, answer: ReflectionAnswerValue?) {
+        super.init(frame: .zero)
+        configure(question: question, answer: answer)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    private func configure(question: String, answer: ReflectionAnswerValue?) {
+        let stack = UIStackView()
+        let questionLabel = ValereCaptionLabel()
+        let answerLabel = ValereBodyLabel()
+
+        backgroundColor = UIColor.white.withAlphaComponent(0.055)
+        layer.cornerRadius = 20
+        layer.cornerCurve = .continuous
+        layer.borderWidth = 1
+        layer.borderColor = UIColor.white.withAlphaComponent(0.12).cgColor
+
+        questionLabel.text = question
+        questionLabel.textColor = AppColors.primaryText
+        questionLabel.font = AppTypography.captionSemibold
+        questionLabel.numberOfLines = 0
+
+        answerLabel.text = answer?.displayText ?? "Sin respuesta guardada"
+        answerLabel.textColor = answer == nil ? AppColors.tertiaryText : AppColors.secondaryText
+        answerLabel.font = AppTypography.body
+        answerLabel.numberOfLines = 0
+
+        stack.axis = .vertical
+        stack.spacing = Theme.Spacing.sm
+        stack.addArrangedSubview(questionLabel)
+        stack.addArrangedSubview(answerLabel)
+
+        addSubview(stack)
+        stack.translatesAutoresizingMaskIntoConstraints = false
+
+        NSLayoutConstraint.activate([
+            stack.topAnchor.constraint(equalTo: topAnchor, constant: Theme.Spacing.md),
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Theme.Spacing.md),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Theme.Spacing.md),
+            stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Theme.Spacing.md)
+        ])
+    }
+}
+
+private extension ReflectionAnswerValue {
+    var displayText: String {
+        switch self {
+        case .string(let value):
+            return value
+        case .number(let value):
+            if value.rounded() == value {
+                return "\(Int(value))"
+            }
+            return "\(value)"
+        case .boolean(let value):
+            return value ? "Sí" : "No"
+        case .strings(let values):
+            return values.joined(separator: ", ")
+        }
     }
 }
 

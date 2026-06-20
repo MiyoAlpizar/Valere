@@ -10,9 +10,14 @@ import Foundation
 final class SupabaseBadgesRepository: BadgesRepositoryProtocol {
     private let apiClient: APIClientProtocol
 
-    convenience init(provider: SupabaseClientProvider = .shared) {
+    convenience init(provider: SupabaseClientProvider = .shared, sessionService: SessionService = .shared) {
         do {
-            self.init(apiClient: try provider.client())
+            let config = try provider.config()
+            let apiClient = SupabaseAPIClient(
+                configuration: config.networkConfiguration,
+                tokenProvider: SessionTokenProvider(sessionService: sessionService)
+            )
+            self.init(apiClient: apiClient)
         } catch {
             self.init(apiClient: FailingBadgesAPIClient(error: error))
         }

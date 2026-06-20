@@ -10,10 +10,17 @@ import UIKit
 final class ModulesCoordinator: Coordinator {
     var navigationController: UINavigationController?
     private let userID: UUID
+    private let authService: AuthService
+    private var authCoordinator: AuthCoordinator?
 
-    init(userID: UUID, navigationController: UINavigationController = UINavigationController()) {
+    init(
+        userID: UUID,
+        navigationController: UINavigationController = UINavigationController(),
+        authService: AuthService = AuthService()
+    ) {
         self.userID = userID
         self.navigationController = navigationController
+        self.authService = authService
     }
 
     func start() {
@@ -53,12 +60,22 @@ final class ModulesCoordinator: Coordinator {
     private func showModuleTasks(_ module: ValereModule) {
         let repository = SupabaseModuleTasksRepository()
         let useCase = FetchModuleTasksUseCase(repository: repository)
-        let viewModel = ModuleTasksViewModel(module: module, fetchModuleTasksUseCase: useCase)
+        let progressRepository = SupabaseUserProgressRepository()
+        let viewModel = ModuleTasksViewModel(
+            module: module,
+            fetchModuleTasksUseCase: useCase,
+            progressRepository: progressRepository,
+            userID: SessionService.shared.currentUser?.id,
+            authService: authService
+        )
         let viewController = ModuleTasksViewController(module: module, viewModel: viewModel)
         viewController.navigationItem.largeTitleDisplayMode = .never
 
         viewController.onTaskSelected = { [weak self] task in
             self?.showTaskDetail(task)
+        }
+        viewController.onTaskSummarySelected = { [weak self] task in
+            self?.showTaskSummary(task)
         }
 
         navigationController?.pushViewController(viewController, animated: true)
@@ -84,18 +101,98 @@ final class ModulesCoordinator: Coordinator {
         viewController.navigationItem.largeTitleDisplayMode = .never
 
         viewController.onCompleteTapped = { [weak self] task in
-            self?.showDailyReflection(task)
+            self?.beginTaskCompletion(task)
         }
 
         navigationController?.pushViewController(viewController, animated: true)
     }
 
-    private func showDailyReflection(_ task: ModuleTask) {
+    private func beginTaskCompletion(_ task: ModuleTask) {
+        Task { [weak self] in
+            guard let self else { return }
+
+            if let user = await authService.getCurrentUser() {
+                await MainActor.run {
+                    self.showDailyReflection(task, userID: user.id)
+                }
+                return
+            }
+
+            await MainActor.run {
+                self.presentAuthRequiredFlow(for: task)
+            }
+        }
+    }
+
+    private func presentAuthRequiredFlow(for task: ModuleTask) {
+        let authNavigationController = UINavigationController()
+        authNavigationController.modalPresentationStyle = .fullScreen
+
+        let authCoordinator = AuthCoordinator(
+            navigationController: authNavigationController,
+            allowsGuestAccess: false
+        )
+        authCoordinator.onFinish = { [weak self, weak authNavigationController] in
+            guard let self else { return }
+
+            authNavigationController?.dismiss(animated: true) {
+                self.authCoordinator = nil
+                self.beginTaskCompletion(task)
+            }
+        }
+
+        self.authCoordinator = authCoordinator
+        authCoordinator.start()
+        navigationController?.present(authNavigationController, animated: true)
+    }
+
+    private func showDailyReflection(_ task: ModuleTask, userID: UUID) {
+        let viewController = makeDailyReflectionViewController(task: task, userID: userID, mode: .completion)
+        viewController.onCompleted = { [weak self] in
+            self?.returnToModuleTasksAndRefresh()
+        }
+        navigationController?.pushViewController(viewController, animated: true)
+    }
+
+    private func showTaskSummary(_ task: ModuleTask) {
+        Task { [weak self] in
+            guard let self else { return }
+
+            if let user = await authService.getCurrentUser() {
+                await MainActor.run {
+                    let viewController = TaskDetailViewController(task: task, mode: .summary)
+                    viewController.navigationItem.largeTitleDisplayMode = .never
+                    viewController.onSummaryTapped = { [weak self] task in
+                        let summaryViewController = self?.makeDailyReflectionViewController(
+                            task: task,
+                            userID: user.id,
+                            mode: .summary
+                        )
+                        guard let summaryViewController else { return }
+                        self?.navigationController?.pushViewController(summaryViewController, animated: true)
+                    }
+                    self.navigationController?.pushViewController(viewController, animated: true)
+                }
+                return
+            }
+
+            await MainActor.run {
+                self.presentAuthRequiredFlow(for: task)
+            }
+        }
+    }
+
+    private func makeDailyReflectionViewController(
+        task: ModuleTask,
+        userID: UUID,
+        mode: DailyReflectionMode
+    ) -> DailyReflectionViewController {
         let modulesRepository = SupabaseModulesRepository()
         let progressRepository = SupabaseUserProgressRepository()
         let badgesRepository = BadgesRepository()
         let levelsRepository = SupabaseLevelsRepository()
         let fetchQuestionsUseCase = FetchTaskReflectionQuestionsUseCase(repository: progressRepository)
+        let fetchAnswersUseCase = FetchTaskReflectionAnswersUseCase(repository: progressRepository)
         let saveAnswersUseCase = SaveTaskReflectionAnswersUseCase(repository: progressRepository)
         let completeTaskUseCase = CompleteTaskUseCase(
             modulesRepository: modulesRepository,
@@ -106,14 +203,26 @@ final class ModulesCoordinator: Coordinator {
         let viewController = DailyReflectionViewController(
             task: task,
             userID: userID,
+            mode: mode,
             fetchQuestionsUseCase: fetchQuestionsUseCase,
+            fetchAnswersUseCase: fetchAnswersUseCase,
             saveAnswersUseCase: saveAnswersUseCase,
             completeTaskUseCase: completeTaskUseCase
         )
         viewController.navigationItem.largeTitleDisplayMode = .never
-        viewController.onCompleted = { [weak self] in
-            self?.navigationController?.popToRootViewController(animated: true)
+        return viewController
+    }
+
+    private func returnToModuleTasksAndRefresh() {
+        guard let navigationController else { return }
+
+        if let tasksViewController = navigationController.viewControllers
+            .reversed()
+            .first(where: { $0 is ModuleTasksViewController }) as? ModuleTasksViewController {
+            navigationController.popToViewController(tasksViewController, animated: true)
+            tasksViewController.reloadTasks()
+        } else {
+            navigationController.popToRootViewController(animated: true)
         }
-        navigationController?.pushViewController(viewController, animated: true)
     }
 }

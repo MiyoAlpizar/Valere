@@ -10,9 +10,11 @@ import UIKit
 final class AuthCoordinator: Coordinator {
     var navigationController: UINavigationController?
     var onFinish: (() -> Void)?
+    private let allowsGuestAccess: Bool
 
-    init(navigationController: UINavigationController = UINavigationController()) {
+    init(navigationController: UINavigationController = UINavigationController(), allowsGuestAccess: Bool = true) {
         self.navigationController = navigationController
+        self.allowsGuestAccess = allowsGuestAccess
         configureNavigationBar(navigationController)
     }
 
@@ -22,14 +24,17 @@ final class AuthCoordinator: Coordinator {
 
     private func showLanding() {
         let viewController = AuthLandingViewController()
+        viewController.showsGuestButton = allowsGuestAccess
         viewController.onCreateAccount = { [weak self] in
             self?.showRegister()
         }
         viewController.onLogin = { [weak self] in
             self?.showLogin()
         }
-        viewController.onContinueAsGuest = { [weak self] in
-            self?.onFinish?()
+        if allowsGuestAccess {
+            viewController.onContinueAsGuest = { [weak self] in
+                self?.onFinish?()
+            }
         }
 
         navigationController?.setViewControllers([viewController], animated: false)

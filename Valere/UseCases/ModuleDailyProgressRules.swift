@@ -58,8 +58,7 @@ enum ModuleDailyProgressRules {
         calendar: Calendar = .current
     ) -> ModuleTaskAvailability {
         
-        return .unlocked
-        
+         
         let summary = summary(tasks: tasks, progress: progress, today: today, calendar: calendar)
 
         if summary.completedTaskIDs.contains(task.id) {
