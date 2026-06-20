@@ -30,6 +30,7 @@ final class AppCoordinator: Coordinator {
 
     func start() {
         ThemeApplier.apply()
+        observeLogoutRequests()
         showLaunchScreen()
 
         Task { [weak self] in
@@ -85,4 +86,23 @@ final class AppCoordinator: Coordinator {
         window.rootViewController = tabBarController
         window.makeKeyAndVisible()
     }
+
+    private func observeLogoutRequests() {
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleLogoutRequest),
+            name: .valereDidRequestLogout,
+            object: nil
+        )
+    }
+
+    @objc private func handleLogoutRequest() {
+        UIView.transition(with: window, duration: 0.3, options: [.transitionCrossDissolve, .allowAnimatedContent]) {
+            self.showAuthFlow()
+        }
+    }
+}
+
+extension Notification.Name {
+    static let valereDidRequestLogout = Notification.Name("valereDidRequestLogout")
 }

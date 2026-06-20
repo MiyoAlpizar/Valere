@@ -100,12 +100,15 @@ final class AuthService {
     }
 
     func getCurrentUser() async -> AuthUser? {
-        guard sessionService.hasActiveSession() else { return nil }
-        return sessionService.currentUser
+        if sessionService.hasActiveSession() {
+            return sessionService.currentUser
+        }
+
+        return await refreshCurrentSession()
     }
 
     func getCurrentSession() async -> Bool {
-        sessionService.hasActiveSession()
+        await getCurrentUser() != nil
     }
 
     private func authUser(from response: AuthResponse) throws -> AuthUser {
@@ -135,6 +138,30 @@ final class AuthService {
                 user: user
             )
         )
+    }
+
+    private func refreshCurrentSession() async -> AuthUser? {
+        guard let currentSession = sessionService.currentSession,
+              let refreshToken = currentSession.refreshToken,
+              !refreshToken.isEmpty else {
+            return nil
+        }
+
+        do {
+            let response: AuthResponse = try await request(
+                path: "auth/v1/token",
+                method: "POST",
+                queryItems: [URLQueryItem(name: "grant_type", value: "refresh_token")],
+                body: RefreshTokenRequest(refreshToken: refreshToken)
+            )
+
+            let user = try authUser(from: response)
+            saveSessionIfAvailable(response: response, user: user)
+            return user
+        } catch {
+            sessionService.clear()
+            return nil
+        }
     }
 
     private func request<Response: Decodable, Body: Encodable>(
@@ -257,6 +284,10 @@ private struct AuthCredentialsRequest: Encodable {
     let email: String
     let password: String
     let data: AuthUserMetadata?
+}
+
+private struct RefreshTokenRequest: Encodable {
+    let refreshToken: String
 }
 
 private struct AuthUserMetadata: Encodable {
