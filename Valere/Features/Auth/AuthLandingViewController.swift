@@ -21,12 +21,12 @@ final class AuthLandingViewController: BaseViewController {
     private let subtitleLabel = ValereBodyLabel()
     private let benefitsCard = GlassCard(cornerRadius: 30)
     private let benefitsStack = UIStackView()
-    private let createAccountButton = GradientPrimaryButton(
-        title: "Crear cuenta gratis",
+    private let loginButton = GradientPrimaryButton(
+        title: "Iniciar sesión",
         symbolName: "arrow.right",
         gradient: GradientOption(colors: [UIColor(hex: 0x0A84FF), UIColor(hex: 0xBF5AF2)])
     )
-    private let loginButton = GlassSecondaryButton(title: "Iniciar sesión")
+    private let createAccountButton = GlassSecondaryButton(title: "Crear cuenta gratis")
     private let guestButton = ValereGhostButton(title: "Continuar como invitado")
 
     init() {
@@ -53,8 +53,8 @@ final class AuthLandingViewController: BaseViewController {
         contentStack.addArrangedSubview(subtitleLabel)
         contentStack.addArrangedSubview(benefitsCard)
         benefitsCard.addContentSubview(benefitsStack)
-        contentStack.addArrangedSubview(createAccountButton)
         contentStack.addArrangedSubview(loginButton)
+        contentStack.addArrangedSubview(createAccountButton)
         contentStack.addArrangedSubview(guestButton)
     }
 
@@ -130,8 +130,8 @@ final class AuthLandingViewController: BaseViewController {
     }
 
     override func bindViewModel() {
-        createAccountButton.addTarget(self, action: #selector(didTapCreateAccount), for: .touchUpInside)
         loginButton.addTarget(self, action: #selector(didTapLogin), for: .touchUpInside)
+        createAccountButton.addTarget(self, action: #selector(didTapCreateAccount), for: .touchUpInside)
         guestButton.addTarget(self, action: #selector(didTapGuest), for: .touchUpInside)
     }
 
