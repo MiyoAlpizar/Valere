@@ -93,7 +93,7 @@ final class SupabaseAPIClient: APIClientProtocol {
             }
         }
 
-        logRequestForDebug(request)
+        SupabaseNetworkLogger.logRequest(request)
 
         return request
     }
@@ -105,6 +105,7 @@ final class SupabaseAPIClient: APIClientProtocol {
                 throw NetworkError.invalidResponse
             }
 
+            SupabaseNetworkLogger.logResponse(httpResponse, data: data)
             try validate(httpResponse, data: data)
 
             return try mapEncryptionError {
@@ -113,8 +114,10 @@ final class SupabaseAPIClient: APIClientProtocol {
         } catch let error as NetworkError {
             throw error
         } catch let error as URLError {
+            SupabaseNetworkLogger.logNetworkError(request, error: error)
             throw mapURLError(error)
         } catch {
+            SupabaseNetworkLogger.logNetworkError(request, error: error)
             throw NetworkError.unknown
         }
     }
@@ -187,30 +190,6 @@ final class SupabaseAPIClient: APIClientProtocol {
         }
     }
 
-    private func logRequestForDebug(_ request: URLRequest) {
-        #if DEBUG
-        let redactedHeaders = request.allHTTPHeaderFields?.reduce(into: [String: String]()) { result, header in
-            result[header.key] = header.key.isSensitiveHeaderName ? "**********" : header.value
-        } ?? [:]
-
-        let bodyDescription: String
-        if let body = request.httpBody, let bodyString = String(data: body, encoding: .utf8) {
-            bodyDescription = bodyString
-        } else {
-            bodyDescription = "nil"
-        }
-
-        print(
-            """
-            Supabase request:
-            method: \(request.httpMethod ?? "UNKNOWN")
-            url: \(request.url?.absoluteString ?? "nil")
-            headers: \(redactedHeaders)
-            body: \(bodyDescription)
-            """
-        )
-        #endif
-    }
 }
 
 struct EmptyResponse: Decodable {}
@@ -220,12 +199,4 @@ private extension String {
         split(separator: ".").count == 3
     }
 
-    var isSensitiveHeaderValue: Bool {
-        hasPrefix("Bearer ") || split(separator: ".").count == 3 || hasPrefix("sb_publishable_")
-    }
-
-    var isSensitiveHeaderName: Bool {
-        let normalizedName = lowercased()
-        return normalizedName == "apikey" || normalizedName == "authorization"
-    }
 }
