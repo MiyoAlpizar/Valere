@@ -20,7 +20,7 @@ struct CompleteTaskUseCase {
         progressRepository: UserProgressRepositoryProtocol,
         badgesRepository: BadgesRepositoryProtocol,
         levelsRepository: LevelsRepositoryProtocol,
-        subscriptionStatusProvider: SubscriptionStatusProviderProtocol = DevelopmentSubscriptionStatusProvider()
+        subscriptionStatusProvider: SubscriptionStatusProviderProtocol
     ) {
         self.modulesRepository = modulesRepository
         self.progressRepository = progressRepository
@@ -33,6 +33,10 @@ struct CompleteTaskUseCase {
         let completedAt = Date()
         let task = try await modulesRepository.fetchTask(id: taskID)
         let module = try await modulesRepository.fetchModule(id: task.moduleID)
+        let unlockRule = try await modulesRepository.fetchUnlockRule(moduleID: task.moduleID)
+        if unlockRule?.requiresSubscription == true {
+            try await validatePremiumAccess()
+        }
         let tasks = try await modulesRepository.fetchTasks(moduleID: task.moduleID)
         let currentProgress = try await progressRepository.fetchTaskProgress(userID: userID, moduleID: task.moduleID)
         let todayProgress = try await progressRepository.fetchTaskProgress(
@@ -187,16 +191,17 @@ struct CompleteTaskUseCase {
     }
 
     private func unlockNextModuleIfAllowed(userID: UUID, completedModule: ValereModule, completedAt: Date) async throws {
-        guard subscriptionStatusProvider.hasActiveAccess else {
-            return
-        }
-
         let modules = try await modulesRepository.fetchActiveModules()
         guard let nextModule = modules
             .filter({ $0.orderIndex > completedModule.orderIndex })
             .sorted(by: { $0.orderIndex < $1.orderIndex })
             .first else {
             return
+        }
+
+        let unlockRule = try await modulesRepository.fetchUnlockRule(moduleID: nextModule.id)
+        if unlockRule?.requiresSubscription == true {
+            guard subscriptionStatusProvider.premiumAccessDecision() == .allowed else { return }
         }
 
         let progress = try await progressRepository.fetchModuleProgress(userID: userID)
@@ -211,6 +216,21 @@ struct CompleteTaskUseCase {
             startedAt: nil,
             completedAt: nil
         )
+    }
+
+    private func validatePremiumAccess() async throws {
+        switch subscriptionStatusProvider.premiumAccessDecision() {
+        case .allowed:
+            return
+        case .loginRequired:
+            throw RepositoryError.authenticationRequired
+        case .subscriptionRequired:
+            throw RepositoryError.premiumAccessRequired
+        case .statusLoading:
+            throw RepositoryError.subscriptionStatusLoading
+        case .verificationFailed:
+            throw RepositoryError.subscriptionStatusUnavailable
+        }
     }
 
     private func unlockFirstStepBadgeIfNeeded(userID: UUID) async throws {

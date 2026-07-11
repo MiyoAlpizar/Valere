@@ -461,9 +461,23 @@ final class DailyReflectionViewController: BaseViewController {
     }
 
     private func presentError(_ error: Error) {
+        let repositoryError = RepositoryError.map(error)
+        let title: String
+        switch repositoryError {
+        case .authenticationRequired:
+            title = "Inicia sesión"
+        case .premiumAccessRequired:
+            title = "Suscripción requerida"
+        case .subscriptionStatusLoading:
+            title = "Verificando suscripción"
+        case .subscriptionStatusUnavailable:
+            title = "No se pudo verificar"
+        default:
+            title = "No se pudo completar"
+        }
         let alert = UIAlertController(
-            title: "No se pudo completar",
-            message: RepositoryError.map(error).localizedDescription,
+            title: title,
+            message: repositoryError.localizedDescription,
             preferredStyle: .alert
         )
         alert.addAction(UIAlertAction(title: "Entendido", style: .default))

@@ -1,60 +1,48 @@
-//
-//  HomeViewController.swift
-//  Valere
-//
-//  Created by Miyo Alpízar on 16/06/26.
-//
-
 import UIKit
 
+@MainActor
 final class HomeViewController: BaseViewController {
-    private let dataProvider: MockDataProvider
-
+    private let viewModel: HomeViewModel
     private let scrollView = UIScrollView()
     private let contentStack = UIStackView()
+    private let loadingView = ValereLoadingView()
+    private let messageLabel = ValereBodyLabel()
+    private let retryButton = ValereSecondaryButton(title: "Reintentar")
 
-    init(dataProvider: MockDataProvider) {
-        self.dataProvider = dataProvider
+    init(viewModel: HomeViewModel) {
+        self.viewModel = viewModel
         super.init(nibName: nil, bundle: nil)
     }
 
     @available(*, unavailable)
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     override func setupHierarchy() {
         view.addSubview(scrollView)
         scrollView.addSubview(contentStack)
-
-        contentStack.addArrangedSubview(makeBrandHeader())
-        contentStack.addArrangedSubview(makeHeroView())
-        contentStack.addArrangedSubview(makeSectionTitle("Misión sugerida"))
-
-        if let mission = dataProvider.modules.first?.missions.first(where: { !$0.isCompleted }) {
-            contentStack.addArrangedSubview(makeMissionCard(mission))
-        }
-
-        contentStack.addArrangedSubview(makeSectionTitle("Progreso del MVP"))
-        dataProvider.modules.forEach { module in
-            contentStack.addArrangedSubview(makeModuleProgressRow(module))
-        }
+        view.addSubview(loadingView)
+        view.addSubview(messageLabel)
+        view.addSubview(retryButton)
     }
 
     override func setupLayout() {
-        scrollView.translatesAutoresizingMaskIntoConstraints = false
-        contentStack.translatesAutoresizingMaskIntoConstraints = false
-
+        [scrollView, contentStack, messageLabel, retryButton].forEach { $0.translatesAutoresizingMaskIntoConstraints = false }
         NSLayoutConstraint.activate([
             scrollView.topAnchor.constraint(equalTo: view.topAnchor),
             scrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             scrollView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-
             contentStack.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor, constant: Theme.Spacing.lg),
             contentStack.leadingAnchor.constraint(equalTo: scrollView.frameLayoutGuide.leadingAnchor, constant: Theme.Spacing.md),
             contentStack.trailingAnchor.constraint(equalTo: scrollView.frameLayoutGuide.trailingAnchor, constant: -Theme.Spacing.md),
-            contentStack.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor, constant: -Theme.Spacing.lg)
+            contentStack.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor, constant: -Theme.Spacing.lg),
+            loadingView.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            loadingView.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+            messageLabel.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: Theme.Spacing.lg),
+            messageLabel.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -Theme.Spacing.lg),
+            messageLabel.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+            retryButton.topAnchor.constraint(equalTo: messageLabel.bottomAnchor, constant: Theme.Spacing.md),
+            retryButton.centerXAnchor.constraint(equalTo: view.centerXAnchor)
         ])
     }
 
@@ -62,6 +50,15 @@ final class HomeViewController: BaseViewController {
         scrollView.contentInsetAdjustmentBehavior = .automatic
         contentStack.axis = .vertical
         contentStack.spacing = Theme.Spacing.md
+        messageLabel.textAlignment = .center
+        messageLabel.numberOfLines = 0
+        retryButton.isHidden = true
+    }
+
+    override func bindViewModel() {
+        viewModel.onStateChange = { [weak self] in self?.render($0) }
+        retryButton.addTarget(self, action: #selector(retry), for: .touchUpInside)
+        viewModel.start()
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -72,73 +69,96 @@ final class HomeViewController: BaseViewController {
         ThemeApplier.applyNavigationBarStyle(to: navigationController?.navigationBar)
     }
 
+    private func render(_ state: HomeViewModel.State) {
+        clearContent()
+        loadingView.stopAnimating()
+        scrollView.isHidden = true
+        messageLabel.isHidden = true
+        retryButton.isHidden = true
+
+        switch state {
+        case .loading:
+            loadingView.startAnimating()
+        case .guest:
+            showMessage("Inicia sesión para ver tu progreso.")
+        case .empty(let profile):
+            scrollView.isHidden = false
+            contentStack.addArrangedSubview(makeBrandHeader())
+            contentStack.addArrangedSubview(makeHero(profile: profile, completedMissions: 0))
+            contentStack.addArrangedSubview(makeEmptyCard("Aún no hay progreso disponible."))
+        case .loaded(let presentation):
+            scrollView.isHidden = false
+            contentStack.addArrangedSubview(makeBrandHeader())
+            contentStack.addArrangedSubview(makeHero(profile: presentation.profile, completedMissions: presentation.completedMissions))
+            contentStack.addArrangedSubview(makeSectionTitle("Misión sugerida"))
+            if let task = presentation.suggestedTask {
+                contentStack.addArrangedSubview(makeMissionCard(task))
+            } else {
+                contentStack.addArrangedSubview(makeEmptyCard("No hay una misión pendiente."))
+            }
+            contentStack.addArrangedSubview(makeSectionTitle("Progreso"))
+            if presentation.modules.isEmpty {
+                contentStack.addArrangedSubview(makeEmptyCard("No hay módulos disponibles."))
+            } else {
+                presentation.modules.forEach { contentStack.addArrangedSubview(makeModuleProgressRow($0)) }
+            }
+        case .error(let message):
+            showMessage(message, allowsRetry: true)
+        }
+    }
+
+    private func showMessage(_ message: String, allowsRetry: Bool = false) {
+        messageLabel.text = message
+        messageLabel.isHidden = false
+        retryButton.isHidden = !allowsRetry
+    }
+
+    private func clearContent() {
+        contentStack.arrangedSubviews.forEach { view in
+            contentStack.removeArrangedSubview(view)
+            view.removeFromSuperview()
+        }
+    }
+
+    @objc private func retry() { viewModel.refresh() }
+
     private func makeBrandHeader() -> UIView {
         let stack = UIStackView()
-        let brandLabel = UILabel()
-        let subtitleLabel = UILabel()
-
-        brandLabel.attributedText = NSAttributedString(
-            string: "VALERE",
-            attributes: [
-                .font: AppTypography.captionSemibold,
-                .foregroundColor: AppColors.secondaryText,
-                .kern: 1.4
-            ]
-        )
-
-        subtitleLabel.text = "El valor de actuar"
-        subtitleLabel.font = AppTypography.title3
-        subtitleLabel.textColor = AppColors.primaryText
-
+        let brand = UILabel()
+        let subtitle = UILabel()
+        brand.attributedText = NSAttributedString(string: "VALERE", attributes: [.font: AppTypography.captionSemibold, .foregroundColor: AppColors.secondaryText, .kern: 1.4])
+        subtitle.text = "El valor de actuar"
+        subtitle.font = AppTypography.title3
+        subtitle.textColor = AppColors.primaryText
         stack.axis = .vertical
         stack.spacing = Theme.Spacing.xs
-        stack.addArrangedSubview(brandLabel)
-        stack.addArrangedSubview(subtitleLabel)
+        stack.addArrangedSubview(brand)
+        stack.addArrangedSubview(subtitle)
         return stack
     }
 
-    private func makeHeroView() -> UIView {
-        let user = dataProvider.currentUser
+    private func makeHero(profile: Profile, completedMissions: Int) -> UIView {
         let container = ValereCardView(applyShadow: true)
         let stack = UIStackView()
-        let nameLabel = UILabel()
-        let levelLabel = UILabel()
-        let metricsStack = UIStackView()
-        let badge = GradientBadge(
-            text: "Nivel \(user.completedMissions)",
-            gradient: AppGradientPalette.randomGradient(seed: user.name)
-        )
-
-        nameLabel.text = user.name
-        nameLabel.font = AppTypography.title1
-        nameLabel.textColor = AppColors.primaryText
-
-        levelLabel.text = user.currentLevel.rawValue
-        levelLabel.font = AppTypography.subheadline
-        levelLabel.textColor = AppColors.secondaryText
-
-        metricsStack.axis = .horizontal
-        metricsStack.distribution = .fillEqually
-        metricsStack.spacing = Theme.Spacing.sm
-        metricsStack.addArrangedSubview(makeMetric(title: "Misiones", value: "\(user.completedMissions)"))
-        metricsStack.addArrangedSubview(makeMetric(title: "Racha", value: "\(user.streakDays)d"))
-
+        let name = UILabel()
+        let level = UILabel()
+        let metrics = UIStackView()
+        let badge = GradientBadge(text: "Nivel \(profile.currentLevel)", gradient: AppGradientPalette.randomGradient(seed: profile.id.uuidString))
+        name.text = profile.displayName?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false ? profile.displayName : "Perfil sin nombre"
+        name.font = AppTypography.title1
+        name.textColor = AppColors.primaryText
+        level.text = "\(profile.currentXP) XP"
+        level.font = AppTypography.subheadline
+        level.textColor = AppColors.secondaryText
+        metrics.axis = .horizontal
+        metrics.distribution = .fillEqually
+        metrics.spacing = Theme.Spacing.sm
+        metrics.addArrangedSubview(makeMetric(title: "Misiones", value: "\(completedMissions)"))
+        metrics.addArrangedSubview(makeMetric(title: "Racha", value: "\(profile.currentStreak)d"))
         stack.axis = .vertical
         stack.spacing = Theme.Spacing.md
-        stack.addArrangedSubview(badge)
-        stack.addArrangedSubview(nameLabel)
-        stack.addArrangedSubview(levelLabel)
-        stack.addArrangedSubview(metricsStack)
-
-        container.addContentSubview(stack)
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: container.contentView.topAnchor),
-            stack.leadingAnchor.constraint(equalTo: container.contentView.leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: container.contentView.trailingAnchor),
-            stack.bottomAnchor.constraint(equalTo: container.contentView.bottomAnchor)
-        ])
-
+        [badge, name, level, metrics].forEach(stack.addArrangedSubview)
+        pin(stack, in: container)
         return container
     }
 
@@ -146,15 +166,12 @@ final class HomeViewController: BaseViewController {
         let stack = UIStackView()
         let valueLabel = UILabel()
         let titleLabel = UILabel()
-
         valueLabel.text = value
         valueLabel.font = AppTypography.title3
         valueLabel.textColor = AppColors.primaryText
-
         titleLabel.text = title
         titleLabel.font = AppTypography.caption
         titleLabel.textColor = AppColors.secondaryText
-
         stack.axis = .vertical
         stack.spacing = Theme.Spacing.xs
         stack.addArrangedSubview(valueLabel)
@@ -162,78 +179,75 @@ final class HomeViewController: BaseViewController {
         return stack
     }
 
-    private func makeSectionTitle(_ title: String) -> UILabel {
+    private func makeSectionTitle(_ text: String) -> UILabel {
         let label = UILabel()
-        label.text = title
+        label.text = text
         label.font = AppTypography.title3
         label.textColor = AppColors.primaryText
         return label
     }
 
-    private func makeMissionCard(_ mission: Mission) -> UIView {
+    private func makeMissionCard(_ task: ModuleTask) -> UIView {
         let container = ValereCardView()
         let stack = UIStackView()
-        let titleLabel = UILabel()
-        let descriptionLabel = UILabel()
-        let pointsLabel = UILabel()
-
-        titleLabel.text = mission.title
-        titleLabel.font = AppTypography.headline
-        titleLabel.textColor = AppColors.primaryText
-
-        descriptionLabel.text = mission.description
-        descriptionLabel.font = AppTypography.body
-        descriptionLabel.textColor = AppColors.secondaryText
-        descriptionLabel.numberOfLines = 0
-
-        pointsLabel.text = "+\(mission.points) pts"
-        pointsLabel.font = AppTypography.captionSemibold
-        pointsLabel.textColor = AppGradientPalette.randomGradient(seed: mission.title).colors.first
-
+        let title = UILabel()
+        let description = UILabel()
+        let reward = UILabel()
+        title.text = task.title
+        title.font = AppTypography.headline
+        title.textColor = AppColors.primaryText
+        description.text = task.description
+        description.font = AppTypography.body
+        description.textColor = AppColors.secondaryText
+        description.numberOfLines = 0
+        reward.text = "+\(task.xpReward) XP"
+        reward.font = AppTypography.captionSemibold
+        reward.textColor = AppGradientPalette.randomGradient(seed: task.title).colors.first
         stack.axis = .vertical
         stack.spacing = Theme.Spacing.sm
-        stack.addArrangedSubview(titleLabel)
-        stack.addArrangedSubview(descriptionLabel)
-        stack.addArrangedSubview(pointsLabel)
-
-        container.addContentSubview(stack)
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: container.contentView.topAnchor),
-            stack.leadingAnchor.constraint(equalTo: container.contentView.leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: container.contentView.trailingAnchor),
-            stack.bottomAnchor.constraint(equalTo: container.contentView.bottomAnchor)
-        ])
-
+        [title, description, reward].forEach(stack.addArrangedSubview)
+        pin(stack, in: container)
         return container
     }
 
-    private func makeModuleProgressRow(_ module: Module) -> UIView {
+    private func makeModuleProgressRow(_ item: HomeModulePresentation) -> UIView {
         let container = ValereCardView()
         let stack = UIStackView()
-        let titleLabel = UILabel()
-        let progressView = ValereProgressView()
-
-        titleLabel.text = module.title
-        titleLabel.font = AppTypography.headline
-        titleLabel.textColor = AppColors.primaryText
-
-        progressView.setProgress(module.progress, animated: false)
-
+        let title = UILabel()
+        let detail = UILabel()
+        let progress = ValereProgressView()
+        title.text = item.title
+        title.font = AppTypography.headline
+        title.textColor = AppColors.primaryText
+        detail.text = item.totalTasks > 0 ? "\(item.completedTasks) de \(item.totalTasks) misiones" : "Sin misiones disponibles"
+        detail.font = AppTypography.caption
+        detail.textColor = AppColors.secondaryText
+        progress.setProgress(item.progress, animated: false)
         stack.axis = .vertical
         stack.spacing = Theme.Spacing.sm
-        stack.addArrangedSubview(titleLabel)
-        stack.addArrangedSubview(progressView)
-
-        container.addContentSubview(stack)
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: container.contentView.topAnchor),
-            stack.leadingAnchor.constraint(equalTo: container.contentView.leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: container.contentView.trailingAnchor),
-            stack.bottomAnchor.constraint(equalTo: container.contentView.bottomAnchor)
-        ])
-
+        [title, detail, progress].forEach(stack.addArrangedSubview)
+        pin(stack, in: container)
         return container
+    }
+
+    private func makeEmptyCard(_ text: String) -> UIView {
+        let container = ValereCardView()
+        let label = ValereBodyLabel()
+        label.text = text
+        label.textAlignment = .center
+        label.numberOfLines = 0
+        pin(label, in: container)
+        return container
+    }
+
+    private func pin(_ child: UIView, in container: ValereCardView) {
+        container.addContentSubview(child)
+        child.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            child.topAnchor.constraint(equalTo: container.contentView.topAnchor),
+            child.leadingAnchor.constraint(equalTo: container.contentView.leadingAnchor),
+            child.trailingAnchor.constraint(equalTo: container.contentView.trailingAnchor),
+            child.bottomAnchor.constraint(equalTo: container.contentView.bottomAnchor)
+        ])
     }
 }

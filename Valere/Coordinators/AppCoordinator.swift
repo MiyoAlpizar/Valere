@@ -7,29 +7,40 @@
 
 import UIKit
 
+@MainActor
 final class AppCoordinator: Coordinator {
     var navigationController: UINavigationController?
 
     private let window: UIWindow
-    private let dataProvider: MockDataProvider
     private let authService: AuthService
     private let profileService: ProfileService
+    private let appSession: AppSession
     private var authCoordinator: AuthCoordinator?
 
-    init(
-        window: UIWindow,
-        dataProvider: MockDataProvider = MockDataProvider(),
-        authService: AuthService = AuthService(),
-        profileService: ProfileService = ProfileService()
-    ) {
+    convenience init(window: UIWindow) {
+        let authService = AuthService()
+        let profileService = ProfileService()
+        let appSession = AppSession(
+            authService: authService,
+            profileService: profileService,
+            modulesRepository: SupabaseModulesRepository(),
+            progressRepository: SupabaseUserProgressRepository(),
+            badgesRepository: BadgesRepository(),
+            subscriptionManager: StoreKitSubscriptionManager()
+        )
+        self.init(window: window, authService: authService, profileService: profileService, appSession: appSession)
+    }
+
+    init(window: UIWindow, authService: AuthService, profileService: ProfileService, appSession: AppSession) {
         self.window = window
-        self.dataProvider = dataProvider
         self.authService = authService
         self.profileService = profileService
+        self.appSession = appSession
     }
 
     func start() {
         ThemeApplier.apply()
+        appSession.startSubscriptionObservation()
         observeLogoutRequests()
         showLaunchScreen()
 
@@ -42,6 +53,7 @@ final class AppCoordinator: Coordinator {
         if let user = await authService.getCurrentUser() {
             do {
                 _ = try await profileService.fetchCurrentProfile(userId: user.id)
+                _ = await appSession.refresh()
                 showMainApp()
             } catch {
                 showAuthFlow()
@@ -71,7 +83,11 @@ final class AppCoordinator: Coordinator {
         let navigationController = UINavigationController()
         let authCoordinator = AuthCoordinator(navigationController: navigationController)
         authCoordinator.onFinish = { [weak self] in
-            self?.showMainApp()
+            guard let self else { return }
+            Task {
+                _ = await self.appSession.refresh()
+                self.showMainApp()
+            }
         }
         self.authCoordinator = authCoordinator
         authCoordinator.start()
@@ -82,7 +98,7 @@ final class AppCoordinator: Coordinator {
 
     private func showMainApp() {
         authCoordinator = nil
-        let tabBarController = MainTabBarController(dataProvider: dataProvider)
+        let tabBarController = MainTabBarController(appSession: appSession)
         window.rootViewController = tabBarController
         window.makeKeyAndVisible()
     }
@@ -97,6 +113,7 @@ final class AppCoordinator: Coordinator {
     }
 
     @objc private func handleLogoutRequest() {
+        appSession.clear()
         UIView.transition(with: window, duration: 0.3, options: [.transitionCrossDissolve, .allowAnimatedContent]) {
             self.showAuthFlow()
         }

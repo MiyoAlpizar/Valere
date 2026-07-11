@@ -81,6 +81,15 @@ final class SupabaseModulesRepository: ModulesRepositoryProtocol {
         }
     }
 
+    func fetchUnlockRule(moduleID: UUID) async throws -> ModuleUnlockRule? {
+        do {
+            let dtos: [ModuleUnlockRuleDTO] = try await apiClient.request(ModulesEndpoint.unlockRule(moduleID: moduleID))
+            return dtos.first.map(ModuleUnlockRuleMapper.map)
+        } catch {
+            throw RepositoryError.map(error)
+        }
+    }
+
     func fetchReflectionQuestions(moduleID: UUID) async throws -> [ReflectionQuestion] {
         do {
             let dtos: [ReflectionQuestionDTO] = try await apiClient.request(

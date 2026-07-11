@@ -7,6 +7,15 @@
 
 import Foundation
 
+enum PremiumAccessDecision: Equatable {
+    case allowed
+    case loginRequired
+    case subscriptionRequired
+    case statusLoading
+    case verificationFailed
+}
+
+@MainActor
 protocol SubscriptionStatusProviderProtocol {
-    var hasActiveAccess: Bool { get }
+    func premiumAccessDecision() -> PremiumAccessDecision
 }

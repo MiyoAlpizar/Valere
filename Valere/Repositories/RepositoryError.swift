@@ -16,6 +16,10 @@ enum RepositoryError: Error, Equatable {
     case encodingFailed
     case serverError
     case validation(String)
+    case authenticationRequired
+    case premiumAccessRequired
+    case subscriptionStatusLoading
+    case subscriptionStatusUnavailable
     case custom(String)
     case unknown
 
@@ -49,6 +53,33 @@ enum RepositoryError: Error, Equatable {
             return .custom(message)
         case .invalidURL, .invalidResponse, .unknown:
             return .unknown
+        }
+    }
+}
+
+extension RepositoryError: LocalizedError {
+    var errorDescription: String? {
+        switch self {
+        case .authenticationRequired:
+            return "Inicia sesión para completar esta misión."
+        case .premiumAccessRequired:
+            return "Esta misión requiere una suscripción activa."
+        case .subscriptionStatusLoading:
+            return "El estado de tu suscripción todavía se está cargando. Intenta de nuevo en un momento."
+        case .subscriptionStatusUnavailable:
+            return "No fue posible verificar tu suscripción. Intenta de nuevo."
+        case .validation(let message), .custom(let message):
+            return message
+        case .unauthorized:
+            return "Tu sesión ya no es válida. Inicia sesión nuevamente."
+        case .forbidden:
+            return "No tienes permiso para realizar esta acción."
+        case .notFound:
+            return "No se encontró la información solicitada."
+        case .noInternet:
+            return "No hay conexión a internet."
+        case .decodingFailed, .encodingFailed, .serverError, .unknown:
+            return "No se pudo completar la operación. Intenta de nuevo."
         }
     }
 }

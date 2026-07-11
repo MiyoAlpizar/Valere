@@ -8,12 +8,12 @@
 import UIKit
 
 final class MainTabBarController: UITabBarController {
-    private let dataProvider: MockDataProvider
+    private let appSession: AppSession
     private let modulesCoordinator: ModulesCoordinator
 
-    init(dataProvider: MockDataProvider) {
-        self.dataProvider = dataProvider
-        self.modulesCoordinator = ModulesCoordinator(userID: dataProvider.currentUser.id)
+    init(appSession: AppSession) {
+        self.appSession = appSession
+        self.modulesCoordinator = ModulesCoordinator(appSession: appSession)
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -30,7 +30,7 @@ final class MainTabBarController: UITabBarController {
 
         viewControllers = [
             makeNavigationController(
-                rootViewController: HomeViewController(dataProvider: dataProvider),
+                rootViewController: HomeViewController(viewModel: HomeViewModel(appSession: appSession)),
                 title: "Inicio",
                 imageName: ValereIcon.home
             ),
@@ -38,13 +38,13 @@ final class MainTabBarController: UITabBarController {
             modulesCoordinator.navigationController ?? UINavigationController(),
             
             makeNavigationController(
-                rootViewController: AchievementsViewController(badges: dataProvider.badges),
+                rootViewController: AchievementsViewController(viewModel: AchievementsViewModel(appSession: appSession)),
                 title: "Logros",
                 imageName: ValereIcon.achievements
             ),
             
             makeNavigationController(
-                rootViewController: ProfileViewController(user: dataProvider.currentUser),
+                rootViewController: ProfileViewController(viewModel: ProfileViewModel(appSession: appSession)),
                 title: "Perfil",
                 imageName: ValereIcon.profile
             )

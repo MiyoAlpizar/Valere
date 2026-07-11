@@ -9,20 +9,21 @@ import UIKit
 
 @MainActor
 final class ProfileViewController: BaseViewController {
-    private let user: User
+    private let viewModel: ProfileViewModel
     private let authService: AuthService
     private let sessionService: SessionService
-    private let subscriptionManager: StoreKitSubscriptionManager
 
     private let scrollView = UIScrollView()
     private let contentStack = UIStackView()
     private let headerView = ProfileHeaderView()
-    private lazy var identityCard = ProfileIdentityCardView(user: user)
-    private lazy var statsGridView = ProfileStatsGridView(user: user)
+    private let identityCard = ProfileIdentityCardView()
+    private let statsGridView = ProfileStatsGridView()
     private lazy var settingsSection = ProfileSettingsSectionView(items: settingsItems)
     private lazy var accountSection = ProfileAccountSectionView()
     private let logoutButtonView = ProfileLogoutButtonView()
     private let footerStack = UIStackView()
+    private let loadingView = ValereLoadingView()
+    private let messageLabel = ValereBodyLabel()
 
     private var settingsItems: [ProfileSettingsItem] {
         [
@@ -37,24 +38,21 @@ final class ProfileViewController: BaseViewController {
         ]
     }
 
-    init(user: User) {
-        self.user = user
+    init(viewModel: ProfileViewModel) {
+        self.viewModel = viewModel
         self.authService = AuthService()
         self.sessionService = .shared
-        self.subscriptionManager = StoreKitSubscriptionManager()
         super.init(nibName: nil, bundle: nil)
     }
 
     init(
-        user: User,
+        viewModel: ProfileViewModel,
         authService: AuthService,
-        sessionService: SessionService,
-        subscriptionManager: StoreKitSubscriptionManager
+        sessionService: SessionService
     ) {
-        self.user = user
+        self.viewModel = viewModel
         self.authService = authService
         self.sessionService = sessionService
-        self.subscriptionManager = subscriptionManager
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -66,6 +64,8 @@ final class ProfileViewController: BaseViewController {
     override func setupHierarchy() {
         view.addSubview(scrollView)
         scrollView.addSubview(contentStack)
+        view.addSubview(loadingView)
+        view.addSubview(messageLabel)
 
         contentStack.addArrangedSubview(headerView)
         contentStack.addArrangedSubview(identityCard)
@@ -82,6 +82,7 @@ final class ProfileViewController: BaseViewController {
     override func setupLayout() {
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         contentStack.translatesAutoresizingMaskIntoConstraints = false
+        messageLabel.translatesAutoresizingMaskIntoConstraints = false
 
         NSLayoutConstraint.activate([
             scrollView.topAnchor.constraint(equalTo: view.topAnchor),
@@ -92,7 +93,12 @@ final class ProfileViewController: BaseViewController {
             contentStack.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor, constant: 24),
             contentStack.leadingAnchor.constraint(equalTo: scrollView.frameLayoutGuide.leadingAnchor, constant: 24),
             contentStack.trailingAnchor.constraint(equalTo: scrollView.frameLayoutGuide.trailingAnchor, constant: -24),
-            contentStack.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor, constant: 40)
+            contentStack.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor, constant: 40),
+            loadingView.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            loadingView.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+            messageLabel.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 24),
+            messageLabel.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -24),
+            messageLabel.centerYAnchor.constraint(equalTo: view.centerYAnchor)
         ])
     }
 
@@ -111,13 +117,44 @@ final class ProfileViewController: BaseViewController {
 
         configureFooter()
         configureActions()
-        updateAccountSection()
+        messageLabel.textAlignment = .center
+        messageLabel.numberOfLines = 0
+        messageLabel.isHidden = true
     }
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         navigationController?.setNavigationBarHidden(true, animated: animated)
-        refreshSubscriptionState()
+        viewModel.refreshSubscription()
+    }
+
+    override func bindViewModel() {
+        viewModel.onStateChange = { [weak self] state in
+            self?.render(state)
+        }
+        viewModel.start()
+    }
+
+    private func render(_ state: ProfileViewModel.State) {
+        loadingView.stopAnimating()
+        scrollView.isHidden = true
+        messageLabel.isHidden = true
+
+        switch state {
+        case .loading:
+            loadingView.startAnimating()
+        case .guest:
+            messageLabel.text = "Inicia sesión para ver tu perfil."
+            messageLabel.isHidden = false
+        case .error(let message):
+            messageLabel.text = message
+            messageLabel.isHidden = false
+        case .loaded(let presentation):
+            scrollView.isHidden = false
+            identityCard.configure(with: presentation)
+            statsGridView.configure(with: presentation)
+            accountSection.configure(email: presentation.email, plan: presentation.subscriptionName)
+        }
     }
 
     private func configureFooter() {
@@ -129,7 +166,8 @@ final class ProfileViewController: BaseViewController {
         nameLabel.textColor = .secondaryLabel
         nameLabel.textAlignment = .center
 
-        versionLabel.text = "Versión 1.0"
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        versionLabel.text = version.map { "Versión \($0)" } ?? "Versión no disponible"
         versionLabel.font = .systemFont(ofSize: 12, weight: .regular)
         versionLabel.textColor = .tertiaryLabel
         versionLabel.textAlignment = .center
@@ -160,25 +198,10 @@ final class ProfileViewController: BaseViewController {
         }
     }
 
-    private func updateAccountSection() {
-        let email = sessionService.currentUser?.email ?? "miyo@email.com"
-        let plan = subscriptionManager.isSubscribed ? "Valere Premium" : "Modo Gratuito"
-        accountSection.configure(email: email, plan: plan)
-    }
-
-    private func refreshSubscriptionState() {
-        Task { [weak self] in
-            guard let self else { return }
-            await subscriptionManager.refreshSubscriptionStatus()
-            updateAccountSection()
-        }
-    }
-
     private func restorePurchases() {
         Task { [weak self] in
             guard let self else { return }
-            let restored = await subscriptionManager.restorePurchases()
-            updateAccountSection()
+            let restored = await viewModel.restorePurchases()
             showMessage(
                 title: restored ? "Compras restauradas" : "Sin compras activas",
                 message: restored ? "Tu suscripción premium está activa." : "No encontramos una suscripción activa para restaurar."
@@ -216,6 +239,7 @@ final class ProfileViewController: BaseViewController {
             }
 
             await MainActor.run {
+                self.viewModel.refresh()
                 NotificationCenter.default.post(name: .valereDidRequestLogout, object: nil)
             }
         }
@@ -288,7 +312,6 @@ private final class ProfileHeaderView: UIView {
 }
 
 private final class ProfileIdentityCardView: UIView {
-    private let user: User
     private let avatarView = UIImageView(image: UIImage(systemName: "person.crop.circle.fill"))
     private let nameLabel = UILabel()
     private let subtitleLabel = UILabel()
@@ -297,9 +320,8 @@ private final class ProfileIdentityCardView: UIView {
     private let progressView = UIProgressView(progressViewStyle: .bar)
     private let progressLabel = UILabel()
 
-    init(user: User) {
-        self.user = user
-        super.init(frame: .zero)
+    override init(frame: CGRect) {
+        super.init(frame: frame)
         setup()
     }
 
@@ -324,7 +346,6 @@ private final class ProfileIdentityCardView: UIView {
         avatarView.layer.shadowRadius = 18
         avatarView.layer.shadowOffset = .zero
 
-        nameLabel.text = user.name
         nameLabel.font = .systemFont(ofSize: 28, weight: .bold)
         nameLabel.textColor = .white
 
@@ -333,7 +354,6 @@ private final class ProfileIdentityCardView: UIView {
         subtitleLabel.textColor = .secondaryLabel
         subtitleLabel.numberOfLines = 0
 
-        levelBadge.text = "Nivel 3"
         levelBadge.font = .systemFont(ofSize: 14, weight: .semibold)
         levelBadge.textColor = .white
         levelBadge.backgroundColor = UIColor(hex: 0x0A84FF)
@@ -358,7 +378,6 @@ private final class ProfileIdentityCardView: UIView {
         xpTitleLabel.font = .systemFont(ofSize: 15, weight: .semibold)
         xpTitleLabel.textColor = .secondaryLabel
 
-        xpValueLabel.text = "2,350 XP"
         xpValueLabel.font = .systemFont(ofSize: 20, weight: .bold)
         xpValueLabel.textColor = .white
         xpValueLabel.textAlignment = .right
@@ -369,13 +388,12 @@ private final class ProfileIdentityCardView: UIView {
         xpHeaderStack.addArrangedSubview(xpTitleLabel)
         xpHeaderStack.addArrangedSubview(xpValueLabel)
 
-        progressView.progress = 0.7
+        progressView.progress = 0
         progressView.trackTintColor = UIColor.white.withAlphaComponent(0.11)
         progressView.progressTintColor = UIColor(hex: 0x64D2FF)
         progressView.layer.cornerRadius = 4
         progressView.clipsToBounds = true
 
-        progressLabel.text = "70% al Nivel 4"
         progressLabel.font = .systemFont(ofSize: 13, weight: .medium)
         progressLabel.textColor = UIColor(hex: 0x64D2FF)
 
@@ -401,12 +419,22 @@ private final class ProfileIdentityCardView: UIView {
             rootStack.bottomAnchor.constraint(equalTo: bottomAnchor)
         ])
     }
+
+    func configure(with presentation: ProfilePresentation) {
+        nameLabel.text = presentation.displayName ?? "Perfil sin nombre"
+        levelBadge.text = "Nivel \(presentation.profile.currentLevel)"
+        xpValueLabel.text = "\(presentation.profile.currentXP) XP"
+        progressView.isHidden = true
+        progressLabel.text = "Progreso al siguiente nivel no disponible"
+    }
 }
 
 private final class ProfileStatsGridView: UIView {
-    init(user: User) {
-        super.init(frame: .zero)
-        setup(user: user)
+    private let rootStack = UIStackView()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        setup()
     }
 
     @available(*, unavailable)
@@ -414,8 +442,19 @@ private final class ProfileStatsGridView: UIView {
         fatalError("init(coder:) has not been implemented")
     }
 
-    private func setup(user: User) {
-        let rootStack = UIStackView()
+    private func setup() {
+        addSubview(rootStack)
+        rootStack.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            rootStack.topAnchor.constraint(equalTo: topAnchor),
+            rootStack.leadingAnchor.constraint(equalTo: leadingAnchor),
+            rootStack.trailingAnchor.constraint(equalTo: trailingAnchor),
+            rootStack.bottomAnchor.constraint(equalTo: bottomAnchor)
+        ])
+    }
+
+    func configure(with presentation: ProfilePresentation) {
+        rootStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         let topRow = UIStackView()
         let bottomRow = UIStackView()
 
@@ -425,25 +464,16 @@ private final class ProfileStatsGridView: UIView {
             $0.distribution = .fillEqually
         }
 
-        topRow.addArrangedSubview(ProfileStatCardView(symbolName: "flame.fill", value: "\(user.streakDays)", title: "Días de racha", tintColor: UIColor(hex: 0xFF9F0A)))
-        topRow.addArrangedSubview(ProfileStatCardView(symbolName: "trophy.fill", value: "\(user.completedMissions)", title: "Misiones", tintColor: UIColor(hex: 0xFFD60A)))
-        bottomRow.addArrangedSubview(ProfileStatCardView(symbolName: "star.fill", value: "\(user.earnedBadgeIDs.count)", title: "Insignias", tintColor: UIColor(hex: 0xBF5AF2)))
-        bottomRow.addArrangedSubview(ProfileStatCardView(symbolName: "book.fill", value: "1", title: "Módulos", tintColor: UIColor(hex: 0x64D2FF)))
+        topRow.addArrangedSubview(ProfileStatCardView(symbolName: "flame.fill", value: "\(presentation.profile.currentStreak)", title: "Días de racha", tintColor: UIColor(hex: 0xFF9F0A)))
+        topRow.addArrangedSubview(ProfileStatCardView(symbolName: "trophy.fill", value: "\(presentation.completedMissions)", title: "Misiones", tintColor: UIColor(hex: 0xFFD60A)))
+        bottomRow.addArrangedSubview(ProfileStatCardView(symbolName: "star.fill", value: "\(presentation.unlockedBadges)", title: "Insignias", tintColor: UIColor(hex: 0xBF5AF2)))
+        bottomRow.addArrangedSubview(ProfileStatCardView(symbolName: "book.fill", value: "\(presentation.completedModules)", title: "Módulos", tintColor: UIColor(hex: 0x64D2FF)))
 
         rootStack.axis = .vertical
         rootStack.spacing = 12
         rootStack.addArrangedSubview(topRow)
         rootStack.addArrangedSubview(bottomRow)
 
-        addSubview(rootStack)
-        rootStack.translatesAutoresizingMaskIntoConstraints = false
-
-        NSLayoutConstraint.activate([
-            rootStack.topAnchor.constraint(equalTo: topAnchor),
-            rootStack.leadingAnchor.constraint(equalTo: leadingAnchor),
-            rootStack.trailingAnchor.constraint(equalTo: trailingAnchor),
-            rootStack.bottomAnchor.constraint(equalTo: bottomAnchor)
-        ])
     }
 }
 

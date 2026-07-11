@@ -9,16 +9,16 @@ import UIKit
 
 final class ModulesCoordinator: Coordinator {
     var navigationController: UINavigationController?
-    private let userID: UUID
+    private let appSession: AppSession
     private let authService: AuthService
     private var authCoordinator: AuthCoordinator?
 
     init(
-        userID: UUID,
+        appSession: AppSession,
         navigationController: UINavigationController = UINavigationController(),
         authService: AuthService = AuthService()
     ) {
-        self.userID = userID
+        self.appSession = appSession
         self.navigationController = navigationController
         self.authService = authService
     }
@@ -65,7 +65,7 @@ final class ModulesCoordinator: Coordinator {
             module: module,
             fetchModuleTasksUseCase: useCase,
             progressRepository: progressRepository,
-            userID: SessionService.shared.currentUser?.id,
+            userID: appSession.authUser?.id,
             authService: authService
         )
         let viewController = ModuleTasksViewController(module: module, viewModel: viewModel)
@@ -111,7 +111,7 @@ final class ModulesCoordinator: Coordinator {
         Task { [weak self] in
             guard let self else { return }
 
-            if let user = await authService.getCurrentUser() {
+            if let user = appSession.authUser {
                 await MainActor.run {
                     self.showDailyReflection(task, userID: user.id)
                 }
@@ -134,10 +134,12 @@ final class ModulesCoordinator: Coordinator {
         )
         authCoordinator.onFinish = { [weak self, weak authNavigationController] in
             guard let self else { return }
-
-            authNavigationController?.dismiss(animated: true) {
-                self.authCoordinator = nil
-                self.beginTaskCompletion(task)
+            Task {
+                _ = await self.appSession.refresh()
+                authNavigationController?.dismiss(animated: true) {
+                    self.authCoordinator = nil
+                    self.beginTaskCompletion(task)
+                }
             }
         }
 
@@ -158,7 +160,7 @@ final class ModulesCoordinator: Coordinator {
         Task { [weak self] in
             guard let self else { return }
 
-            if let user = await authService.getCurrentUser() {
+            if let user = appSession.authUser {
                 await MainActor.run {
                     let viewController = TaskDetailViewController(task: task, mode: .summary)
                     viewController.navigationItem.largeTitleDisplayMode = .never
@@ -198,7 +200,8 @@ final class ModulesCoordinator: Coordinator {
             modulesRepository: modulesRepository,
             progressRepository: progressRepository,
             badgesRepository: badgesRepository,
-            levelsRepository: levelsRepository
+            levelsRepository: levelsRepository,
+            subscriptionStatusProvider: AppSessionSubscriptionStatusProvider(session: appSession)
         )
         let viewController = DailyReflectionViewController(
             task: task,
@@ -214,6 +217,7 @@ final class ModulesCoordinator: Coordinator {
     }
 
     private func returnToModuleTasksAndRefresh() {
+        Task { await appSession.refresh() }
         guard let navigationController else { return }
 
         if let tasksViewController = navigationController.viewControllers
